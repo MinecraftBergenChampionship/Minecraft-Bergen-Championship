@@ -62,7 +62,7 @@ import me.kotayka.mbc.games.PowerTag;
 import me.kotayka.mbc.games.Skybattle;
 import me.kotayka.mbc.games.Spleef;
 import me.kotayka.mbc.games.SurvivalGames;
-import me.kotayka.mbc.games.TGTTOS;
+import gg.mbc.event.games.tgttos.TGTTOS;
 import me.kotayka.mbc.teams.Blue;
 import me.kotayka.mbc.teams.Green;
 import me.kotayka.mbc.teams.Pink;

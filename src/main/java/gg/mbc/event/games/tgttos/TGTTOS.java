@@ -1,4 +1,4 @@
-package me.kotayka.mbc.games;
+package gg.mbc.event.games.tgttos;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -37,7 +37,6 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
