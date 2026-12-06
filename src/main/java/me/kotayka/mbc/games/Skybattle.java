@@ -21,13 +21,14 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
 public class Skybattle extends Game {
     public final Particle.DustOptions BORDER_PARTICLE = new Particle.DustOptions(Color.RED, 3);
     public final Particle.DustOptions TOP_BORDER_PARTICLE = new Particle.DustOptions(Color.ORANGE, 3);
-    public SkybattleMap map = new Endlantis(this);
+    public SkybattleMap map = new Icelantis(this);
     public Map<UUID, SkybattlePlayer> skybattlePlayerMap = new HashMap<>();
     // Primed TNT Entity, Player (that placed that block); used for determining kills since primed tnt is spawned by world
     public Map<Entity, Player> TNTPlacers = new HashMap<Entity, Player>(5);
@@ -123,6 +124,7 @@ public class Skybattle extends Game {
             p.getPlayer().removePotionEffect(PotionEffectType.INFESTED);
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 60, 255, false, false));
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, PotionEffect.INFINITE_DURATION, 255, false, false));
+            p.board.getTeam(p.getTeam().getTeamFullName()).setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             if (roundNum == 1) {
                 skybattlePlayerMap.put(p.getPlayer().getUniqueId(), new SkybattlePlayer(p));
                 playersAlive.add(p);
