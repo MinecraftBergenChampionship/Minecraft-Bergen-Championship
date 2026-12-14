@@ -13,6 +13,6 @@ public class Purple extends MBCTeam {
         //super("VioletVampires", "Violet Vampires", 'Ⓥ', ChatColor.DARK_PURPLE);
 
         //christmas
-        super("PurplePenguins", "Purple Penguins", 'ⓤ', ChatColor.DARK_PURPLE);
+        super("PurplePenguins", "Purple Pengu1ns", 'ⓤ', ChatColor.DARK_PURPLE);
     }
 }
