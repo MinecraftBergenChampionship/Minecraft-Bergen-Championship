@@ -17,8 +17,12 @@ import org.bukkit.scheduler.BukkitTask;
 public class EventScheduler {
     private final EventPlugin plugin;
     private final BukkitScheduler scheduler;
+
+    // Main event timer and event; only one is tracked a time.
+    // It is assumed only one EventStage will be active at once.
     private BukkitTask eventTimer;
     private EventStage event;
+    private boolean paused = false;
 
     public EventScheduler(EventPlugin plugin) {
         this.plugin = plugin;
@@ -33,19 +37,26 @@ public class EventScheduler {
      * Timer task for EventStages
      * @param duration time in seconds the task should last for
      */
-    public void startTimer(int duration) {
+    public void startTimer(int duration, EventStage event) {
+        this.event = event;
         event.onStart();
         eventTimer = new BukkitRunnable() {
             int timeLeft = duration;
 
             @Override
             public void run() {
-                if (timeLeft <= 0) {
-                    event.onEnd();
-                    cancel();
+                 // If paused, perform empty iteration.
+                 // This ensures state does not get tangled.
+                if (paused) {
                     return;
                 }
 
+                if (timeLeft <= 0) {
+                    // TODO: proper templates for transitions
+                    // event.handleTransition();
+                    cancel();
+                    return;
+                }
                 event.update(timeLeft);
                 timeLeft--;
             }
@@ -55,5 +66,18 @@ public class EventScheduler {
     public void stopTimer() {
         eventTimer.cancel();
         event.onCancel();
+    }
+
+    public void Pause() {
+        // TODO: determine if in pause-able state
+        paused = true;
+    }
+
+    public void Unpause() {
+        paused = false;
+    }
+
+    public boolean isPaused() {
+        return paused;
     }
 }
