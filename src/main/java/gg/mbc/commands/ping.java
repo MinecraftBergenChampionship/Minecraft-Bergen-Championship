@@ -64,6 +64,7 @@ public class ping implements CommandExecutor {
             public void run() {
                 if (!tmpPlayer.isOnline()) {
                     this.cancel();
+                    sender.sendMessage(text("Player offline, cancelling test..."));
                     return;
                 }
                 long ping = tmpPlayer.getPing();
