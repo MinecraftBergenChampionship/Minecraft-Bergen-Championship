@@ -1,5 +1,6 @@
-package gg.mbc;
+package gg.mbc.world;
 
+import gg.mbc.EventPlugin;
 import gg.mbc.util.MBCUtils;
 import gg.mbc.event.ServerListener;
 import org.bukkit.*;
@@ -18,7 +19,7 @@ public class ServerEnvironment {
     private final World world;
     private final List<NamespacedKey> recipes;
 
-    ServerEnvironment(EventPlugin plugin) {
+    public ServerEnvironment(EventPlugin plugin) {
         this.plugin = plugin;
         this.recipes = new ArrayList<>();
 
@@ -53,11 +54,11 @@ public class ServerEnvironment {
      * Reset the status of all players to default when reloading the server.
      */
     @SuppressWarnings("null")
-    void resetPlayerStatus() {
+    public void resetPlayerStatus() {
         // Reset all player status
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20);
-            player.setVelocity(MBCUtils.ZERO);
+            player.setVelocity(MBCUtils.ZERO_VECTOR);
             player.setInvulnerable(false);
 
             for (Player player2 : Bukkit.getOnlinePlayers()) {

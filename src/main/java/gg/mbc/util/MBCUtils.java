@@ -4,9 +4,7 @@ import gg.mbc.event.teams.EventTeam;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.util.Vector;
 
 import java.util.*;
@@ -53,7 +51,7 @@ public final class MBCUtils {
     public static final Material JUMP_PAD = Material.WAXED_WEATHERED_COPPER;
     public static final Material SPEED_PAD = Material.OBSERVER;
     public static final double JUMP_BUFFER_ROOM = 0.35;
-    public static final Vector ZERO = new Vector(0, 0, 0);
+    public static final Vector ZERO_VECTOR = new Vector(0, 0, 0);
 
     // SFX
     public static final String SPEED_PAD_SFX = "sfx.speed_pad";
@@ -63,7 +61,8 @@ public final class MBCUtils {
     // World
     public static final List<Material> BLOCKED_RECIPES = Arrays.asList(Material.WOODEN_AXE, Material.SHIELD, Material.SNOW_BLOCK, Material.FLINT_AND_STEEL);
     public static final String LOBBY_WORLD_NAME = "world";
-    public static final String DECISION_DOME_WORLD = "DecisionDome";
+    public static final String DECISION_DOME_WORLD_NAME = "DecisionDome";
+    public static final String TGTTOS_WORLD_NAME = "TGTTOSAWAP";
 
     /**
      * Alias for Mini Message deserialization; see more detail below

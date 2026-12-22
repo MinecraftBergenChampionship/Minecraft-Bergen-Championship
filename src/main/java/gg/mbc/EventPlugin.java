@@ -3,6 +3,7 @@ package gg.mbc;
 import gg.mbc.commands.*;
 import gg.mbc.commands.tab.changeTeamTab;
 import gg.mbc.event.MBCEvent;
+import gg.mbc.world.ServerEnvironment;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
