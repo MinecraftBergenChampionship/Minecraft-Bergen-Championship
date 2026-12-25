@@ -669,6 +669,7 @@ public abstract class Game extends Minigame {
             p.getPlayer().getInventory().clear();
             p.getPlayer().setExp(0);
             p.getPlayer().setLevel(0);
+            p.getPlayer().setMaxHealth(20);
 
             p.resetCurrentScores();
         }
