@@ -3,7 +3,6 @@ package me.kotayka.mbc.games;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import me.kotayka.mbc.*;
-import me.kotayka.mbc.gameMaps.sgMaps.BCA;
 import me.kotayka.mbc.gameMaps.sgMaps.SG4;
 import me.kotayka.mbc.gameMaps.sgMaps.SurvivalGamesMap;
 
@@ -19,7 +18,6 @@ import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -43,6 +41,10 @@ import java.io.Reader;
 import java.lang.reflect.Type;
 import java.util.*;
 
+enum DamageStage {
+    INITIAL, NORMAL, REDUCED, DEATHMATCH
+}
+
 public class SurvivalGames extends Game {
     private final SurvivalGamesMap map = new SG4();
     private WorldBorder border = null;
@@ -57,6 +59,7 @@ public class SurvivalGames extends Game {
     private int deadTeams = 0; // just to avoid sync issues w/teamsAlive.size()
     private boolean firstRound = true;
     private Map<Player, Double> playerDamage = new HashMap<>();
+    private DamageStage damageStage = DamageStage.INITIAL;
 
     private Map<MBCTeam, Horcrux> horcruxMap = new HashMap<>();
     private List<Horcrux> horcruxList = new ArrayList<>();
@@ -68,9 +71,11 @@ public class SurvivalGames extends Game {
 
     // SCORING
     public final int KILL_POINTS_INITIAL_18 = 13;
-    public final int KILL_POINTS_INITIAL_24 = 16;
+    public final int KILL_POINTS_INITIAL_24 = 12;
+    public final int KILL_POINTS_NORMAL = 10;
+    public final int KILL_POINTS_REDUCED = 8;
+    public final int KILL_POINTS_DEATHMATCH = 4;
     public final int KILL_POINTS_INITIAL = KILL_POINTS_INITIAL_24;
-    public int killPoints = KILL_POINTS_INITIAL;
     public final int SURVIVAL_POINTS = 1;
     public final int HORCRUX_DESTROY_POINTS = 10;
     // Shared amongst each team: 14, 11, 10, 8, 7, 6 points for each player
@@ -135,7 +140,7 @@ public class SurvivalGames extends Game {
 
         setPVP(false);
         deadTeams = 0;
-        killPoints = KILL_POINTS_INITIAL;
+        damageStage = DamageStage.INITIAL;
         // possibly redundant
         if (!teamsAlive.isEmpty()) {
             teamsAlive.clear();
@@ -204,7 +209,7 @@ public class SurvivalGames extends Game {
         playerKills.clear();
         //crateNum = 0;
         deadTeams = 0;
-        killPoints = KILL_POINTS_INITIAL;
+        damageStage = DamageStage.INITIAL;
         if (bossBar != null) {
             bossBar.setVisible(false);
         }
@@ -281,11 +286,12 @@ public class SurvivalGames extends Game {
             /*
              * Event timeline:
              *  7:30: Game Starts
-             *  7:00: Grace Ends, border starts to move; kills worth 10; elytra removed for elytra maps
+             *  7:00: Grace Ends, border starts to move; kills/damage worth most; elytra removed for elytra maps
              *  6:00: 1 minute to chest refill, 1st supply crate announced
-             *  5:00: Chest Refill, 1st supply crate drops, 2nd supply crate announced; kills worth 8
+             *  5:00: Chest Refill, 1st supply crate drops, 2nd supply crate announced; kills/damage reduced
              *  4:00: 2nd supply crate drops, 3rd supply crate announced
-             *  3:00: Last supply crate lands; kills worth 5
+             *  3:00: Last supply crate lands; kill points reduced
+             *  1:00 & OT: Kills/Damage worth least
              */
             if (timeRemaining == 0) {
                 if (teamsAlive.size() > 1) {
@@ -363,7 +369,7 @@ public class SurvivalGames extends Game {
                 //crateLocation();
             } else if (timeRemaining == 300) {
                 //spawnSupplyCrate();
-                killPoints -= 4;
+                damageStage = DamageStage.NORMAL;
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "" + ChatColor.BOLD + "Max kill points are decreasing! (16 -> 12)");
                 bossBar.removeAll();
                 bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "KILL POINTS DECREASE", BarColor.RED, BarStyle.SOLID);
@@ -383,11 +389,11 @@ public class SurvivalGames extends Game {
                 }
             }
             else if (timeRemaining == 180) {
-                killPoints -= 4;
+                damageStage = DamageStage.REDUCED;
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Max kill points are decreasing! (12 -> 8)");
                 bossBar.removeAll();
                 bossBar.setVisible(false);
-            } else if (timeRemaining == 60) {
+            } else if (timeRemaining == 60) { damageStage = DamageStage.DEATHMATCH;
                 if (map.hasElevationBorder) {
                     Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.DARK_RED.toString() + ChatColor.BOLD + "The border is rising! Get to higher ground!");
                     for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
@@ -650,6 +656,7 @@ public class SurvivalGames extends Game {
         if (e.getClickedBlock() != null && e.getClickedBlock().getType().equals(Material.ENCHANTING_TABLE)) {
             e.setCancelled(true);
             setupGUI(e.getPlayer());
+            return;
         }
 
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getHand() == EquipmentSlot.HAND) {
@@ -753,7 +760,7 @@ public class SurvivalGames extends Game {
             }
             double previous = playerDamage.get(damager);
             Player damaged = (Player) e.getEntity();
-            double damage = Math.min(e.getDamage(), damaged.getHealth());
+            double damage = Math.min(e.getDamage(), damaged.getHealth()) * damageModifier();
             playerDamage.put((Player) e.getDamager(), previous + damage);
             totalDamage += damage;
             return;
@@ -766,9 +773,26 @@ public class SurvivalGames extends Game {
                 return;
             }
             Player damaged = (Player) e.getEntity();
-            double damage = Math.min(e.getDamage(), damaged.getHealth());
+            double damage = Math.min(e.getDamage(), damaged.getHealth()) * damageModifier();
             totalDamage += damage;
             playerDamage.compute((Player) shooter, (k, previous) -> previous + damage);
+        }
+    }
+
+    private double damageModifier() {
+        switch (damageStage) {
+            case INITIAL -> {
+                return 2.0;
+            }
+            case NORMAL -> {
+                return 1.3;
+            }
+            case REDUCED -> {
+                return 1.0;
+            }
+            default -> {
+                return 0.5;
+            }
         }
     }
 
@@ -781,27 +805,22 @@ public class SurvivalGames extends Game {
         Horcrux horcrux = horcruxMap.get(Participant.getParticipant(victim).getTeam());
         Participant killer = Participant.getParticipant(victim.getKiller());
 
-        // remove the horcruxes
+        // remove respawn totems from victim's inventory
         for (ItemStack i : victim.getInventory()) {
-            if (i != null && i.getType().toString().endsWith("CRYSTAL")) {
+            if (i != null && i.getType() == Material.END_CRYSTAL) {
                 victim.getInventory().remove(i);
             }
         }
 
         if (killer != null) {
+            int kills = playerKills.getOrDefault(victim.getKiller(), 0);
+            int killPoints = getKillPoints(kills);
             killer.addCurrentScore(killPoints);
-            if (playerKills.get(victim.getKiller()) == null) {
-                playerKills.put(victim.getKiller(), 1);
-                createLine(2, ChatColor.YELLOW+""+ChatColor.BOLD+"Your Kills: "+ChatColor.RESET+"1", killer);
-            } else {
-                int kills = playerKills.get(victim.getKiller());
-                kills++;
-                playerKills.put(e.getPlayer().getKiller(), kills);
-                createLine(2, ChatColor.YELLOW+""+ChatColor.BOLD+"Your kills: "+ChatColor.RESET+kills, killer);
-            }
-            deathEffectsWithHealthSG(e, horcrux, e.getPlayer().getLastDamageCause().getCause());
+            kills++;
+            playerKills.put(e.getPlayer().getKiller(), kills);
+            createLine(2, ChatColor.YELLOW+""+ChatColor.BOLD+"Your kills: "+ChatColor.RESET+kills, killer);
+            deathEffectsWithHealthSG(e, horcrux, e.getPlayer().getLastDamageCause().getCause(), killPoints);
             killer.getPlayer().playSound(killer.getPlayer(), "sfx.kill_coins", SoundCategory.BLOCKS, 0.5f, 1);
-    
         } else {
             Participant p = Participant.getParticipant(victim);
             if (p == null) return;
@@ -899,7 +918,41 @@ public class SurvivalGames extends Game {
         horcrux.used = true;
     }
 
-    public void deathEffectsWithHealthSG(PlayerDeathEvent e, Horcrux horcrux, EntityDamageEvent.DamageCause damageCause) {
+    public int getKillPoints(int kills) {
+        switch (damageStage) {
+            case INITIAL -> {
+                if (kills > 2) {
+                    return 10;
+                } else if (kills > 1) {
+                    return 11;
+                }
+                return 12;
+            }
+            case NORMAL -> {
+                if (kills > 1) {
+                    return 9;
+                }
+                return 10;
+            }
+            case REDUCED -> {
+                if (kills >= 8) {
+                    return 6;
+                } else if (kills >= 3) {
+                    return 7;
+                }
+                return 8;
+            }
+            // deathmatch
+            default -> {
+                if (kills >= 5) {
+                    return 3;
+                }
+                return 4;
+            }
+        }
+    }
+
+    public void deathEffectsWithHealthSG(PlayerDeathEvent e, Horcrux horcrux, EntityDamageEvent.DamageCause damageCause, int killPoints) {
         Participant victim = Participant.getParticipant(e.getPlayer());
         Participant killer = Participant.getParticipant(e.getPlayer().getKiller());
         String deathMessage = e.getDeathMessage();
@@ -961,7 +1014,7 @@ public class SurvivalGames extends Game {
 
         // this solution might be temporary, not sure if other maps or other blocks are necessary to add.
         String brokenBlock = e.getBlock().getType().toString();
-        if (brokenBlock.contains("GLASS") || e.getBlock().getType().equals(Material.TALL_GRASS) || e.getBlock().getType().equals(Material.FIRE)) {
+        if (brokenBlock.contains("GLASS") || e.getBlock().getType().equals(Material.TALL_GRASS) || e.getBlock().getType().equals(Material.FIRE) || e.getBlock().getType().equals(Material.SHORT_GRASS)) {
             map.brokenBlocks.put(e.getBlock().getLocation(), e.getBlock().getType());
             return;
         }
