@@ -69,6 +69,8 @@ public class SurvivalGames extends Game {
 
     private BossBar bossBar;
 
+    private List<Location> chestLocs = new ArrayList<>();
+
     // SCORING
     public final int KILL_POINTS_INITIAL_18 = 13;
     public final int KILL_POINTS_INITIAL_24 = 12;
@@ -162,6 +164,7 @@ public class SurvivalGames extends Game {
             playersAlive.add(p);
             playerDamage.put(p.getPlayer(), 0.0);
             p.getPlayer().getInventory().clear();
+            p.getPlayer().setMaxHealth(40);
             ItemStack endCrystal = new ItemStack(Material.END_CRYSTAL);
 
             ItemMeta meta = endCrystal.getItemMeta();
@@ -261,6 +264,7 @@ public class SurvivalGames extends Game {
             if (timeRemaining == 0) {
                 MBC.getInstance().sendMutedMessages();
                 Bukkit.broadcastMessage("\n" + MBC.MBC_STRING_PREFIX + "The game is starting!\n");
+                cacheChests();
                 setGameState(GameState.STARTING);
                 timeRemaining = 16;
             } else if (timeRemaining % 7 == 0) {
@@ -283,6 +287,8 @@ public class SurvivalGames extends Game {
                 for (Participant p : MBC.getInstance().getPlayers()) {
                     bossBar.addPlayer(p.getPlayer());
                     p.getPlayer().setGameMode(GameMode.SURVIVAL);
+                    p.getPlayer().setMaxHealth(40);
+                    p.getPlayer().setHealth(40);
                     p.getPlayer().removePotionEffect(PotionEffectType.WEAKNESS);
                     p.getPlayer().removePotionEffect(PotionEffectType.SATURATION);
                 }
@@ -350,7 +356,7 @@ public class SurvivalGames extends Game {
             if (timeRemaining == 420) {
                 event = SurvivalGamesEvent.CHEST_REFILL;
                 bossBar.removeAll();
-                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "MAX KILL POINTS / CHEST REFILL", BarColor.RED, BarStyle.SOLID);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "MAX DAMAGE POINTS / CHEST REFILL", BarColor.RED, BarStyle.SOLID);
                 bossBar.setVisible(true);
                 setPVP(true);
                 getLogger().log(ChatColor.DARK_RED+"Grace period is now over.");
@@ -384,7 +390,7 @@ public class SurvivalGames extends Game {
                 damageStage = DamageStage.REDUCED_1;
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "" + ChatColor.BOLD + "Kill & damage points are decreasing!");
                 bossBar.removeAll();
-                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "KILL POINTS DECREASE", BarColor.RED, BarStyle.SOLID);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "EXTRA HEALTH TIME", BarColor.RED, BarStyle.SOLID);
                 bossBar.setVisible(true);
                 for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                     bossBar.addPlayer(p.getPlayer());
@@ -399,9 +405,19 @@ public class SurvivalGames extends Game {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                         p.playSound(p, "igm.survival_games", SoundCategory.RECORDS, 1, 1);
                 }
+            } else if (timeRemaining == 190) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_GHAST_WARN, 1, 1);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "Extra health will disappear in 10 seconds!");
             }
             else if (timeRemaining == 180) {
                 damageStage = DamageStage.REDUCED_2;
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
+                    p.setMaxHealth(40);
+                    p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
+                }
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Kill & damage points are decreasing!");
                 bossBar.removeAll();
                 bossBar.setVisible(false);
@@ -485,11 +501,15 @@ public class SurvivalGames extends Game {
                 for (Participant p : MBC.getInstance().getPlayers()) {
                     p.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
                 }
+
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.setMaxHealth(20);
+                }
                 map.resetMap();
             }
             for (Player p : playerKills.keySet()) {
-                        logger.log(Participant.getParticipant(p).getFormattedName() + ": " + playerKills.get(p) + " kills");
-                    }
+                logger.log(Participant.getParticipant(p).getFormattedName() + ": " + playerKills.get(p) + " kills");
+            }
             gameEndEvents();
         }
     }
@@ -515,6 +535,17 @@ public class SurvivalGames extends Game {
         }
     }
 
+    private void cacheChests() {
+        Chunk[] c = map.getWorld().getLoadedChunks();
+        for (Chunk chunk : c) {//loop through loaded chunks
+            for (int x = 0; x < chunk.getTileEntities().length; x++) {//loop through tile entities within loaded chunks
+                if (chunk.getTileEntities()[x] instanceof Chest chest) {
+                    Location l = chest.getLocation();
+                    chestLocs.add(l);
+                }
+            }
+        }
+    }
 
     /**
      * Regenerates the loot within every chest in the map.
@@ -527,6 +558,28 @@ public class SurvivalGames extends Game {
         }
 
         Random rand = new Random();
+        // if cached available
+        if (chestLocs != null && !chestLocs.isEmpty()) {
+            for (Location l : chestLocs) {
+                Block block = map.getWorld().getBlockAt(l);
+                if (!(block instanceof Chest)) continue;
+                Chest chest = (Chest) block;
+                chest.getInventory().clear();
+                int chestItems = rand.nextInt(2) + 5;
+                for (int b = 0; b < chestItems; b++) {
+                    // Now choose a random item w/weight
+                    int idx = 0;
+                    for (double r = Math.random() * totalWeight; idx < items.size() - 1; ++idx) {
+                        r -= items.get(idx).getWeight();
+                        if (r <= 0.0) break;
+                    }
+
+                    chest.getInventory().setItem(rand.nextInt(27), items.get(idx).getItem());
+                }
+            }
+            return;
+        }
+
         Chunk[] c = map.getWorld().getLoadedChunks();
         for (Chunk chunk : c) {//loop through loaded chunks
             for (int x = 0; x < chunk.getTileEntities().length; x++) {//loop through tile entities within loaded chunks
@@ -1118,13 +1171,31 @@ public class SurvivalGames extends Game {
     // we may have to restart if someone's internet completely gives out
     @EventHandler
     public void onReconnect(PlayerJoinEvent e) {
-        Participant p = Participant.getParticipant(e.getPlayer());
+        Player player = e.getPlayer();
+        Participant p = Participant.getParticipant(player);
         if (p == null) {
-            e.getPlayer().teleport(map.Center());
+            player.teleport(map.Center());
             return;
         }
-        if (e.getPlayer().getGameMode().equals(GameMode.SURVIVAL)) {
-            e.getPlayer().setGameMode(GameMode.SPECTATOR);
+
+        if (getState() == GameState.ACTIVE) {
+            switch (damageStage) {
+                case INITIAL, REDUCED_1 -> {
+                    player.setMaxHealth(40);
+                    player.setHealth(40);
+                }
+                default -> {
+                    player.setMaxHealth(20);
+                    player.setHealth(20);
+                }
+            }
+        } else {
+            player.setMaxHealth(20);
+            player.setHealth(20);
+        }
+
+        if (player.getGameMode().equals(GameMode.SURVIVAL)) {
+            player.setGameMode(GameMode.SPECTATOR);
         }
     }
 
