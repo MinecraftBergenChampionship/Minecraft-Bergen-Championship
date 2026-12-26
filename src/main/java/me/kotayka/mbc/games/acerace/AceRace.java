@@ -11,6 +11,8 @@ import me.kotayka.mbc.gamePlayers.AceRacePlayer;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.TNT;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Minecart;
@@ -18,10 +20,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.event.vehicle.VehicleBlockCollisionEvent;
+import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
+import org.bukkit.event.vehicle.VehicleUpdateEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
@@ -51,7 +53,7 @@ public class AceRace extends Game {
     private BukkitRunnable minecartTickTask;
 
     private static final double MINECART_SPEED = 0.4;
-    private static final long GRACE_PERIOD_MS = 500;
+    private static final long GRACE_PERIOD_MS = 600;
     private static final List<Location> TRACK_SPAWN_LOCATIONS = new ArrayList<>();
     private final Map<Location, Long> spawnLocationCooldowns = new HashMap<>();
 
@@ -99,32 +101,55 @@ public class AceRace extends Game {
         World aceRaceWorld = Bukkit.getWorld("acerace");
         stopMinecartSystem();
         if (aceRaceWorld != null) {
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1074.30, 108.00, 910.68));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1076.30, 107.00, 912.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1079.30, 106.00, 915.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1080.30, 106.00, 918.70));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1082.30, 106.00, 920.68));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1081.30, 106.00, 922.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1081.30, 105.00, 924.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1084.30, 105.00, 926.70));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1085.62, 106.00, 928.70));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1090.30, 104.00, 932.48));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1089.30, 103.00, 934.70));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1094.30, 103.00, 939.60));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1097.30, 102.00, 946.54));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1099.30, 101.00, 948.56));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1098.30, 102.00, 952.36));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1116.70, 101.00, 946.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1114.70, 101.00, 941.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1106.70, 103.00, 931.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1105.70, 103.00, 930.10));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1104.70, 104.00, 928.55));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1102.70, 104.00, 925.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1098.70, 104.00, 922.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1095.70, 105.00, 918.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1095.70, 105.00, 916.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1090.70, 106.00, 912.30));
-            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1087.70, 106.00, 910.24));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1074.30, 108.00, 910.68));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1076.30, 107.00, 912.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1079.30, 106.00, 915.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1080.30, 106.00, 918.70));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1082.30, 106.00, 920.68));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1081.30, 106.00, 922.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1081.30, 105.00, 924.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1084.30, 105.00, 926.70));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1085.62, 106.00, 928.70));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1090.30, 104.00, 932.48));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1089.30, 103.00, 934.70));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1094.30, 103.00, 939.60));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1097.30, 102.00, 946.54));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1099.30, 101.00, 948.56));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1098.30, 102.00, 952.36));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1116.70, 101.00, 946.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1114.70, 101.00, 941.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1106.70, 103.00, 931.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1105.70, 103.00, 930.10));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1104.70, 104.00, 928.55));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1102.70, 104.00, 925.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1098.70, 104.00, 922.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1095.70, 105.00, 918.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1095.70, 105.00, 916.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1090.70, 106.00, 912.30));
+//            TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, -1087.70, 106.00, 910.24));
+            double[] widths = {18, 12, 8, 4};
+            int[] counts = {34, 23, 15, 8};
+
+            for (int section = 0; section < 4; section++) {
+                for (int i = 0; i < counts[section]; i++) {
+
+                    double t = (section + (i + Math.random()) / counts[section]) / 4.0;
+
+                    double z = 951.0 - 42.0 * t;
+
+                    double centerX = -1107.90 + t * (-12.25 + t *
+                            (180.14 + t * (-281.14 + 145.21 * t)));
+
+                    double x = centerX + (Math.random() * 2 - 1) * widths[section];
+
+                    double y = 110.20
+                            + 3.78 * Math.max(0, Math.min(1, (937.49 - z) / 2.54))
+                            + 1.87 * Math.max(0, Math.min(1, (934.95 - z) / 3.06))
+                            + 1.12 * Math.max(0, Math.min(1, (928.03 - z) / 3.93));
+
+                    TRACK_SPAWN_LOCATIONS.add(new Location(aceRaceWorld, x, y, z));
+                }
+            }
         }
     }
 
@@ -148,7 +173,7 @@ public class AceRace extends Game {
         minecartSpawnTask = new BukkitRunnable() {
             @Override
             public void run() {
-                if (!getState().equals(GameState.ACTIVE)) return;
+                if (!getState().equals(GameState.ACTIVE) && !getState().equals(GameState.TUTORIAL)) return;
                 if (TRACK_SPAWN_LOCATIONS.isEmpty()) return;
 
                 Location spawnLoc = TRACK_SPAWN_LOCATIONS
@@ -157,92 +182,135 @@ public class AceRace extends Game {
                 long now = System.currentTimeMillis();
 
                 Long lastSpawn = spawnLocationCooldowns.get(spawnLoc);
-                if (lastSpawn != null && (now - lastSpawn) < 500) {
+                if (lastSpawn != null && (now - lastSpawn) < GRACE_PERIOD_MS) {
                     return;
                 }
 
                 spawnLocationCooldowns.put(spawnLoc, now);
 
+                BlockData goldBlock = Bukkit.createBlockData(Material.GOLD_BLOCK);
                 Minecart cart = spawnLoc.getWorld().spawn(spawnLoc, Minecart.class);
+                cart.setDisplayBlockData(goldBlock);
+                cart.setDisplayBlockOffset(6);
+//                cart.setFlyingVelocityMod(new Vector(0.95, 0.75, 0.95));
 
                 cart.setMaxSpeed(MINECART_SPEED);
                 cart.setSlowWhenEmpty(false);
-                cart.setVelocity(spawnLoc.getDirection().multiply(MINECART_SPEED));
 
                 activeMinecarts.add(cart);
                 minecartSpawnTimes.put(cart.getUniqueId(), now);
             }
         };
 
-        minecartSpawnTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 1L);
-
-        minecartTickTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (!getState().equals(GameState.ACTIVE)) return;
-
-                Set<Minecart> toRemove = new HashSet<>();
-
-                for (Minecart cart : activeMinecarts) {
-
-                    if (toRemove.contains(cart)) continue;
-
-                    if (cart.isDead() || !cart.isValid()) {
-                        toRemove.add(cart);
-                        minecartSpawnTimes.remove(cart.getUniqueId());
-                        continue;
-                    }
-
-                    Location loc = cart.getLocation();
-                    Block currentBlock = loc.getBlock();
-
-                    if (currentBlock.getType() == Material.BLACK_CONCRETE) {
-                        triggerMinecartExplosion(cart, false);
-                        cart.remove();
-                        toRemove.add(cart);
-                        minecartSpawnTimes.remove(cart.getUniqueId());
-                        continue;
-                    }
-
-                    long spawnTime = minecartSpawnTimes.getOrDefault(cart.getUniqueId(), System.currentTimeMillis());
-                    boolean inGracePeriod = (System.currentTimeMillis() - spawnTime) < GRACE_PERIOD_MS;
-
-                    if (inGracePeriod) continue;
-
-                    for (Entity nearby : cart.getNearbyEntities(2, 2, 2)) {
-
-                        if (nearby instanceof Player) {
-                            triggerMinecartExplosion(cart, true);
-                            cart.remove();
-                            toRemove.add(cart);
-                            minecartSpawnTimes.remove(cart.getUniqueId());
-                            break;
-                        }
-
-                        if (nearby instanceof Minecart && nearby != cart) {
-                            triggerMinecartExplosion(cart, true);
-                            ((Minecart) nearby).remove();
-
-                            toRemove.add((Minecart) nearby);
-                            cart.remove();
-
-                            minecartSpawnTimes.remove(nearby.getUniqueId());
-                            minecartSpawnTimes.remove(cart.getUniqueId());
-                            break;
-                        }
-                    }
-                }
-
-                activeMinecarts.removeAll(toRemove);
-            }
-        };
-
-        minecartTickTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 1L);
+        minecartSpawnTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 4L);
     }
 
-    private void triggerMinecartExplosion(Minecart cart, boolean isCollision) {
+    @EventHandler
+    public void onVehicleBlockCollision(VehicleBlockCollisionEvent event) {
+        if (getState() != GameState.ACTIVE
+                && getState() != GameState.TUTORIAL) return;
+
+        if (!(event.getVehicle() instanceof Minecart cart)) return;
+        if (!activeMinecarts.contains(cart)) return;
+
+        explodeMinecart(cart, false, null);
+    }
+
+    @EventHandler
+    public void onVehicleEntityCollision(VehicleEntityCollisionEvent event) {
+        if (getState() != GameState.ACTIVE
+                && getState() != GameState.TUTORIAL) return;
+
+        if (!(event.getVehicle() instanceof Minecart cart)) return;
+        if (!activeMinecarts.contains(cart)) return;
+
+        Entity entity = event.getEntity();
+
+        if (!(entity instanceof Player)
+                && !(entity instanceof Minecart)) return;
+
+        if (entity instanceof Minecart other
+                && !activeMinecarts.contains(other)) return;
+
+        event.setCancelled(true);
+
+        long now = System.currentTimeMillis();
+        long spawnTime = minecartSpawnTimes.getOrDefault(
+                cart.getUniqueId(), now
+        );
+
+        if (now - spawnTime < GRACE_PERIOD_MS) return;
+
+        if (entity instanceof Player player) {
+            explodeMinecart(cart, true, player);
+
+        } else if (entity instanceof Minecart other) {
+            if (cart.equals(other)) return;
+
+            long otherSpawnTime = minecartSpawnTimes.getOrDefault(
+                    other.getUniqueId(), now
+            );
+
+            if (now - otherSpawnTime < GRACE_PERIOD_MS) return;
+
+            activeMinecarts.remove(other);
+            minecartSpawnTimes.remove(other.getUniqueId());
+            other.remove();
+
+            explodeMinecart(cart, true, null);
+        }
+    }
+
+    @EventHandler
+    public void onVehicleUpdate(VehicleUpdateEvent event) {
+        if (getState() != GameState.ACTIVE
+                && getState() != GameState.TUTORIAL) return;
+
+        if (!(event.getVehicle() instanceof Minecart cart)) return;
+        if (!activeMinecarts.contains(cart)) return;
+
+        long now = System.currentTimeMillis();
+        long spawnTime = minecartSpawnTimes.getOrDefault(
+                cart.getUniqueId(), now
+        );
+
+        // Check for nearby players after the grace period
+        if (now - spawnTime >= GRACE_PERIOD_MS) {
+            for (Entity nearby : cart.getNearbyEntities(2, 2, 2)) {
+                if (!(nearby instanceof Player player)) continue;
+                if (getGamePlayer(player) == null) continue;
+
+                explodeMinecart(cart, true, player);
+                return;
+            }
+        }
+
+        // Explode when hitting the ground
+        if (cart.isOnGround()) {
+            explodeMinecart(cart, false, null);
+        }
+    }
+
+    private void explodeMinecart(
+            Minecart cart, boolean isCollision, Player hitPlayer) {
+
+        if (!activeMinecarts.remove(cart)) return;
+
+        minecartSpawnTimes.remove(cart.getUniqueId());
+
+        try {
+            triggerMinecartExplosion(cart, isCollision, hitPlayer);
+        } finally {
+            cart.remove();
+        }
+    }
+
+    private void triggerMinecartExplosion(
+            Minecart cart, boolean isCollision, Player hitPlayer) {
+
         Location loc = cart.getLocation();
         World w = loc.getWorld();
+
         if (w == null) return;
 
         w.spawnParticle(Particle.EXPLOSION, loc, 3, 0.3, 0.3, 0.3, 0);
@@ -250,19 +318,34 @@ public class AceRace extends Game {
         w.spawnParticle(Particle.SMOKE, loc, 15, 0.4, 0.4, 0.4, 0.02);
         w.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.0f);
 
-        if (isCollision) {
-            for (Participant p : MBC.getInstance().getPlayers()) {
-                Player player = p.getPlayer();
-                if (player.getLocation().distance(loc) <= 1.5) {
-                    AceRacePlayer acePlayer = getGamePlayer(player);
-                    if (acePlayer != null) {
-                        int checkpoint = acePlayer.checkpoint;
-                        player.teleport(map.getRespawns().get((checkpoint == 0) ? map.mapLength - 1 : checkpoint - 1));
-                        player.removePotionEffect(PotionEffectType.SPEED);
-                        player.setFireTicks(0);
-                    }
-                }
+        if (!isCollision) return;
+
+        for (Participant p : MBC.getInstance().getPlayers()) {
+            Player player = p.getPlayer();
+
+            if (player == null || !player.isOnline()) continue;
+            if (!player.getWorld().equals(w)) continue;
+
+            // Directly hit players bypass the explosion radius check.
+            if (!player.equals(hitPlayer)
+                    && player.getLocation().distanceSquared(loc) > 12.0) {
+                continue;
             }
+
+            AceRacePlayer acePlayer = getGamePlayer(player);
+
+            if (acePlayer == null) continue;
+            if (PowerupHandler.getStarPlayers().contains(
+                    acePlayer.getPlayer())) continue;
+
+            int checkpoint = acePlayer.checkpoint;
+
+            player.teleport(map.getRespawns().get(
+                    checkpoint == 0 ? map.mapLength - 1 : checkpoint - 1
+            ));
+
+            player.removePotionEffect(PotionEffectType.SPEED);
+            player.setFireTicks(0);
         }
     }
 
@@ -316,6 +399,7 @@ public class AceRace extends Game {
         lapThree = new AceRacePlayer[map.checkpoints.size()][aceRacePlayerMap.size()];
 
         setTimer(TUTORIAL_TIME);
+        startMinecartSystem();
     }
 
     @Override
@@ -373,7 +457,6 @@ public class AceRace extends Game {
                 map.setBarriers(false);
                 timeRemaining = 720;
                 startingTime = System.currentTimeMillis();
-                startMinecartSystem();
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.playSound(p, "sfx.started_ring", SoundCategory.RECORDS, 0.75f, 1);
                     p.playSound(p, "igm.ace_race", SoundCategory.RECORDS, 1, 1);
