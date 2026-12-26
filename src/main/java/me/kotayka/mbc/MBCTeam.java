@@ -238,6 +238,7 @@ public abstract class MBCTeam {
             case "violetvampires":
             case "violetvampire":
             case "purplepenguins":
+            case "purplepengu1ns":
             case "purplepenguin":
             case "purple":
             case "purple_":

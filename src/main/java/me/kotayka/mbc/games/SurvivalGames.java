@@ -3,10 +3,9 @@ package me.kotayka.mbc.games;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import me.kotayka.mbc.*;
-import me.kotayka.mbc.gameMaps.sgMaps.JesuscraftTwo;
 import me.kotayka.mbc.gameMaps.sgMaps.BCA;
+import me.kotayka.mbc.gameMaps.sgMaps.SG4;
 import me.kotayka.mbc.gameMaps.sgMaps.SurvivalGamesMap;
-import me.kotayka.mbc.gamePlayers.SkybattlePlayer;
 
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -37,18 +36,15 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.util.Vector;
-import org.jetbrains.annotations.NotNull;
-import org.json.simple.parser.ParseException;
 
 import java.io.File;
 import java.io.FileReader;
-import java.io.IOException;
 import java.io.Reader;
 import java.lang.reflect.Type;
 import java.util.*;
 
 public class SurvivalGames extends Game {
-    private final SurvivalGamesMap map = new BCA();
+    private final SurvivalGamesMap map = new SG4();
     private WorldBorder border = null;
     private List<SurvivalGamesItem> items;
 
@@ -106,13 +102,13 @@ public class SurvivalGames extends Game {
 
         try {
             readItems();
-        } catch(IOException | ParseException e) {
+        } catch(Exception e) {
             Bukkit.broadcastMessage(ChatColor.YELLOW+ e.getMessage());
             Bukkit.broadcastMessage(ChatColor.RED+"Unable to parse " + CHEST_FILE.getAbsolutePath() + " or " + SUPPLY_FILE.getAbsolutePath());
         }
     }
 
-    private void readItems() throws IOException, ParseException {
+    private void readItems() throws Exception {
         Gson gson = new Gson();
         Type listType = new TypeToken<List<SurvivalGamesItem>>() {}.getType();
         Reader reader = new FileReader(CHEST_FILE);
@@ -500,15 +496,16 @@ public class SurvivalGames extends Game {
      * If empty, updates list of eligible Super Chests.
      */
     public void regenChest() {
-        double totalWeight = 115.5;
+        double totalWeight = 0.0;
+        for (SurvivalGamesItem item : items) {
+            totalWeight += item.getWeight();
+        }
 
         Random rand = new Random();
         Chunk[] c = map.getWorld().getLoadedChunks();
         for (Chunk chunk : c) {//loop through loaded chunks
             for (int x = 0; x < chunk.getTileEntities().length; x++) {//loop through tile entities within loaded chunks
-                if (chunk.getTileEntities()[x] instanceof Chest) {
-                    Chest chest = (Chest) chunk.getTileEntities()[x];
-
+                if (chunk.getTileEntities()[x] instanceof Chest chest) {
                     chest.getInventory().clear();
                     int chestItems = rand.nextInt(2) + 5;
                     for (int b = 0; b < chestItems; b++) {
@@ -748,6 +745,11 @@ public class SurvivalGames extends Game {
         if (e.getDamager() instanceof Player damager) {
             if (playerDamage.get(damager) == null) {
                 return;
+            }
+            ItemStack i = damager.getInventory().getItemInMainHand();
+            if (i != null && i.getType().name().contains("AXE")) {
+                double newDamage = e.getDamage() *0.75;
+                e.setDamage(newDamage);
             }
             double previous = playerDamage.get(damager);
             Player damaged = (Player) e.getEntity();
@@ -1087,6 +1089,7 @@ public class SurvivalGames extends Game {
         // CROSSBOW: QUICK CHARGE 1 OR MULTISHOT
         // ARMOR: Protection 1
         // BOOTS: Feather Falling 1
+        // SPEAR: Lunge 1
 
         if (!(book.getItemMeta() instanceof EnchantmentStorageMeta)) {
             p.sendMessage("Book has no enchants!");
@@ -1128,11 +1131,17 @@ public class SurvivalGames extends Game {
             p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1, 2);
             tool.addEnchantment(ench, 1);
             e.setCursor(null);
-        } else {
+        } 
+        else {
             p.playSound(p, Sound.ENTITY_ITEM_BREAK, 1, 1);
             p.sendMessage(ChatColor.RED + "Cannot apply this enchantment to this item!");
             e.setCancelled(true);
         }
+        //else if (toolName.contains("SPEAR") && ench.equals(Enchantment.LUNGE)){
+            //p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1, 2);
+            //tool.addEnchantment(ench, 1);
+            //e.setCursor(null);
+        //} 
         e.setCancelled(true);
     }
 
@@ -1245,6 +1254,14 @@ public class SurvivalGames extends Game {
         multishot.setItemMeta(msMeta);
         multishot.setLore(List.of("Cost: 2 XP"));
         items[6] = new GUIItem(multishot, Enchantment.MULTISHOT, 2);
+
+        //ItemStack lunge = new ItemStack(Material.DIAMOND_SPEAR);
+        //lunge.addUnsafeEnchantment(Enchantment.LUNGE, 1);
+        //ItemMeta lMeta = lunge.getItemMeta();
+        //lMeta.setDisplayName(ChatColor.BLUE+"Lunge 1");
+        //lunge.setItemMeta(lMeta);
+        //lunge.setLore(List.of("Cost: 2 XP"));
+        //items[7] = new GUIItem(lunge, Enchantment.LUNGE, 2);
 
         return items;
     }

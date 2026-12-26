@@ -23,7 +23,7 @@ public class BuildMartPlayer extends GamePlayer {
             case "YellowYaks", "MustardMummies", "YellowYetis" -> team = buildMart.yellow;
             case "GreenGuardians", "GreenGoblins", "EmeraldElves" -> team = buildMart.green;
             case "BlueBats", "BlueBanshees", "SapphireSantas" -> team = buildMart.blue;
-            case "PurplePandas", "VioletVampires", "PurplePenguins" -> team = buildMart.purple;
+            case "PurplePandas", "VioletVampires", "PurplePenguins", "PurplePengu1ns" -> team = buildMart.purple;
             case "PinkPiglets", "PinkParrots", "PinkPresents", "FuchsiaFrankensteins" -> team = buildMart.pink;
         }
     }

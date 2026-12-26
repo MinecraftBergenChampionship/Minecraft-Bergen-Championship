@@ -8,17 +8,20 @@ import me.kotayka.mbc.gameMaps.aceRaceMap.AceRaceMap;
 import me.kotayka.mbc.gameMaps.aceRaceMap.QueakiesGoldMine;
 import me.kotayka.mbc.gamePlayers.AceRacePlayer;
 
+import net.royawesome.jlibnoise.module.combiner.Power;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.TNT;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Minecart;
-import org.bukkit.entity.Player;
+import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.vehicle.VehicleBlockCollisionEvent;
@@ -26,15 +29,16 @@ import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
 import org.bukkit.event.vehicle.VehicleUpdateEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.HashSet;
 
 public class AceRace extends Game {
     public AceRaceMap map = new QueakiesGoldMine();
@@ -56,6 +60,9 @@ public class AceRace extends Game {
     private static final long GRACE_PERIOD_MS = 600;
     private static final List<Location> TRACK_SPAWN_LOCATIONS = new ArrayList<>();
     private final Map<Location, Long> spawnLocationCooldowns = new HashMap<>();
+
+    static final ItemStack SPECTATOR_ITEM = new ItemStack(Material.ENDER_EYE);
+    private static final int SPECTATOR_TIME_TICKS = 200; // 10 seconds
 
     public SortedMap<Long, List<String>> fastestLaps = new TreeMap<>();
 
@@ -97,6 +104,12 @@ public class AceRace extends Game {
                                 "⑭ +3 points for every player beaten on the final lap\n" +
                                 "⑭ Top 8 Bonuses- 1st:+20, 2nd,3rd:+15, 4th,5th:+10, 6th-10th:+5"
                 });
+
+        // With powerups, set PVP to TRUE so players with a Star powerup are able to stun players.
+        // Normally, players will be unable to attack since they will be given weakness when loadPlayers()
+        // is called.
+        if (map.powerups)
+            setPVP(true);
 
         World aceRaceWorld = Bukkit.getWorld("acerace");
         stopMinecartSystem();
@@ -392,9 +405,10 @@ public class AceRace extends Game {
             p.getPlayer().teleport(map.getIntroLocation());
             p.reset();
         }
-        lapOne = new AceRacePlayer[map.checkpoints.size()][aceRacePlayerMap.size()];
-        lapTwo = new AceRacePlayer[map.checkpoints.size()][aceRacePlayerMap.size()];
-        lapThree = new AceRacePlayer[map.checkpoints.size()][aceRacePlayerMap.size()];
+
+        lapOne = new AceRacePlayer[map.checkpoints.size()+1][aceRacePlayerMap.size()];
+        lapTwo = new AceRacePlayer[map.checkpoints.size()+1][aceRacePlayerMap.size()];
+        lapThree = new AceRacePlayer[map.checkpoints.size()+1][aceRacePlayerMap.size()];
 
         setTimer(TUTORIAL_TIME);
         startMinecartSystem();
@@ -408,17 +422,74 @@ public class AceRace extends Game {
         stopMinecartSystem();
     }
 
+    @EventHandler
+    public void onEntityExplode(EntityExplodeEvent event) {
+        Entity explodingEntity = event.getEntity();
+        boolean isFireball = explodingEntity instanceof Fireball;
+        boolean isTNT = explodingEntity instanceof TNT || explodingEntity instanceof TNTPrimed;
+
+        if (!isFireball && !isTNT) return;
+        Location center = event.getLocation();
+        double radius = isTNT ? 4.0 : 3.0;
+
+        List<Player> players = center.getWorld().getPlayers();
+
+        if (isTNT) {
+            Entity tnt = event.getEntity();
+            Participant powerupUser = PowerupHandler.getTNTMap().get(tnt);
+            if (powerupUser == null) return;
+            for (Player p : players) {
+                if (p.getLocation().distance(center) <= radius) {
+                    AceRacePlayer acePlayer = getGamePlayer(p);
+                    if (acePlayer != null && !PowerupHandler.getStarPlayers().contains(p) && !(powerupUser.getTeam().equals(acePlayer.getParticipant().getTeam()))) {
+                        int checkpoint = acePlayer.checkpoint;
+                        p.teleport(map.getRespawns().get((checkpoint == 0) ? map.mapLength - 1 : checkpoint - 1));
+                        p.removePotionEffect(PotionEffectType.SPEED);
+                        p.setFireTicks(0);
+
+                        p.sendMessage(ChatColor.RED + "You were blown up by " + powerupUser.getFormattedName() + ChatColor.RESET + ChatColor.RED + "!");
+                    }
+                }
+            }
+        } else {
+            Fireball fireball = (Fireball) event.getEntity();
+            Participant powerupUser = Participant.getParticipant((Player) fireball.getShooter());
+            if (powerupUser == null) return;
+            for (Player p : players) {
+                if (p.getLocation().distance(center) <= radius) {
+                    AceRacePlayer acePlayer = getGamePlayer(p);
+                    if (acePlayer != null && !PowerupHandler.getStarPlayers().contains(p) && !(powerupUser.getTeam().equals(acePlayer.getParticipant().getTeam()))) {
+                        PowerupHandler.stunPlayer(p);
+                        p.removePotionEffect(PotionEffectType.SPEED);
+                        p.setFireTicks(0);
+
+                        p.sendMessage(ChatColor.RED + "You were blown up by " + powerupUser.getFormattedName() + ChatColor.RESET + ChatColor.RED + "!");
+                    }
+                }
+            }
+        }
+
+        event.blockList().clear();
+    }
+
     public void events() {
         if (getState().equals(GameState.TUTORIAL)) {
             if (timeRemaining == 0) {
                 Bukkit.broadcastMessage(ChatColor.BOLD + "" + ChatColor.YELLOW + "Practice Over!");
                 for (AceRacePlayer p : aceRacePlayerMap.values()) {
+                    for (Material m : PowerupHandler.getPowerupMaterials()) {
+                        p.getPlayer().getInventory().remove(m);
+                    }
+
                     p.getPlayer().setVelocity(new Vector(0,0,0));
                     p.getPlayer().removePotionEffect(PotionEffectType.SPEED);
                     p.getPlayer().sendTitle(ChatColor.RED + "" + ChatColor.BOLD + "Practice Over!", "", 0, 60, 20);
+                    p.getPlayer().getInventory().remove(SPECTATOR_ITEM);
                     p.getPlayer().getInventory().remove(Material.RED_DYE);
                     p.getPlayer().getInventory().remove(Material.YELLOW_DYE);
                     p.getPlayer().getInventory().remove(Material.LIME_DYE);
+                    p.getPlayer().getInventory().remove(Material.PURPLE_DYE);
+
                     createLine(6, ChatColor.GREEN.toString()+ChatColor.BOLD+"Lap: " + ChatColor.RESET+"1/3", p.getParticipant());
                 }
                 setGameState(GameState.END_ROUND);
@@ -429,7 +500,14 @@ public class AceRace extends Game {
                 MBC.getInstance().sendMutedMessages();
                 finishedIntro = true;
             } else if (timeRemaining == 60) {
-                Bukkit.broadcastMessage(ChatColor.BOLD + "" + ChatColor.RED + "One minute left of practice!");
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "One minute left of practice!");
+                for (AceRacePlayer p : aceRacePlayerMap.values()) {
+                    for (Material m : PowerupHandler.getPowerupMaterials()) {
+                        p.getPlayer().getInventory().remove(m);
+                    }
+                    p.getPlayer().getInventory().remove(Material.PURPLE_DYE);
+                    p.getPlayer().getInventory().remove(SPECTATOR_ITEM.getType());
+                }
             }
         } else if (getState().equals(GameState.END_ROUND)) {
             if (timeRemaining <= 0) {
@@ -500,12 +578,43 @@ public class AceRace extends Game {
         }
     }
 
+    //*
+    //  Move player to newPlace on currentPlacements leaderboard in manner which makes logical sense. Returns number of other players passed if any were passed, or 0 otherwise.
+    // */
+    public int placementListChange(int newPlace, AceRacePlayer p) {
+        int oldPlace = currentPlacements.indexOf(p);
+        if (oldPlace == -1) {
+            currentPlacements.set(newPlace-1, p); 
+            // if this is the first checkpoint that AceRacePlayer is passing, then the spot they get is the first time anyone is getting that spot. Thus they just get it.
+            return 0;
+        } 
+        else if (oldPlace > newPlace) { 
+            for (int i = oldPlace-1; i > newPlace-1; i--) {
+                AceRacePlayer old = currentPlacements.get(i-1);
+                currentPlacements.set(i, old);
+            }
+            currentPlacements.set(newPlace-1, p);
+            // in this scenario a player is currently at position newPlace-1, moving UP. so all players from newplace to oldplace move down. 
+            return oldPlace-newPlace;
+        }
+        else if (oldPlace == newPlace) {
+            // nothing happens. this will either happen if you dont move your spot and neither do the people around u, or if someone passes you.
+            return 0;
+        }
+        else {
+            // i dont think this will ever happen but if it does i have a failsafe
+            Bukkit.broadcastMessage("this isn't supposed to happen i think");
+            return -1;
+        }
+    }
+
     public void loadPlayers() {
         ItemStack trident = new ItemStack(Material.TRIDENT);
         ItemMeta itemMeta = trident.getItemMeta();
         itemMeta.setUnbreakable(true);
         trident.setItemMeta(itemMeta);
         trident.addEnchantment(Enchantment.RIPTIDE, 1);
+
         ItemStack leatherBoots = new ItemStack(Material.LEATHER_BOOTS);
         leatherBoots.addEnchantment(Enchantment.DEPTH_STRIDER, 1);
 
@@ -513,23 +622,33 @@ public class AceRace extends Game {
         ItemMeta redMeta = redDye.getItemMeta();
         redMeta.setDisplayName(ChatColor.BOLD + "" + ChatColor.RED + "Return To Start");
         redDye.setItemMeta(redMeta);
+
         ItemStack yellowDye = new ItemStack(Material.YELLOW_DYE);
         ItemMeta yellowMeta = redDye.getItemMeta();
         yellowMeta.setDisplayName(ChatColor.BOLD + "" + ChatColor.YELLOW + "Last Checkpoint");
         yellowDye.setItemMeta(yellowMeta);
+
         ItemStack limeDye = new ItemStack(Material.LIME_DYE);
         ItemMeta limeMeta = limeDye.getItemMeta();
         limeMeta.setDisplayName(ChatColor.BOLD + "" + ChatColor.GREEN + "Next Checkpoint");
         limeDye.setItemMeta(limeMeta);
+
+        ItemStack practicePowerup = new ItemStack(Material.PURPLE_DYE);
+        ItemMeta purpleMeta = practicePowerup.getItemMeta();
+        purpleMeta.setDisplayName(ChatColor.BOLD + "" + ChatColor.DARK_PURPLE + "Practice Powerup");
+        practicePowerup.setItemMeta(purpleMeta);
 
         for (Participant p : MBC.getInstance().getPlayers()) {
             p.getInventory().clear();
             p.getInventory().addItem(redDye);
             p.getInventory().addItem(yellowDye);
             p.getInventory().addItem(limeDye);
+            p.getInventory().addItem(practicePowerup);
+            p.getInventory().setItem(8, SPECTATOR_ITEM);
             p.getInventory().setBoots(p.getTeam().getColoredLeatherArmor(leatherBoots));
 
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, PotionEffect.INFINITE_DURATION, 10, false, false));
+            p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, PotionEffect.INFINITE_DURATION, 10, false, false));
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, PotionEffect.INFINITE_DURATION, 10, false, false));
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, PotionEffect.INFINITE_DURATION, 1, false, false));
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, PotionEffect.INFINITE_DURATION, 1, false, false));
@@ -586,12 +705,7 @@ public class AceRace extends Game {
         // Attempt to set a checkpoint whenever a carpet block is reached.
         // If powerups are enabled, provide a powerup on black carpet.
         Material block = e.getTo().getBlock().getType();
-        if (block.toString().toLowerCase().contains("carpet")) {
-            // For simplicity, provide a powerup whenever a black carpet checkpoint is reached.
-            // TODO: player.setCheckpoint() should return a boolean indicating whether it was successful, then a powerup should be given here.
-            //       Powerups should also not be distributed on Lap completion.
-            player.setCheckpoint(map.powerups && block == Material.BLACK_CARPET && getState() == GameState.ACTIVE);
-        }
+        player.setCheckpoint(map.powerups && getState() == GameState.ACTIVE);
     }
 
     public AceRacePlayer getGamePlayer(Player p) {
@@ -599,9 +713,15 @@ public class AceRace extends Game {
     }
 
     public int checkpointPlacement(AceRacePlayer p, int lap, int checkpoint) {
+        if (checkpoint != map.checkpoints.size()) {
+            checkpoint = checkpoint % map.checkpoints.size();
+        }
         switch(lap) {
             case 1:
-                for (int i = 0; i < lapOne.length; i++) {
+                for (int i = 0; i < lapOne[checkpoint].length; i++) {
+                    if (lapOne[checkpoint][i] == p) {
+                        return -1;
+                    }
                     if (lapOne[checkpoint][i] == null) {
                         lapOne[checkpoint][i] = p;
                         return (i+1);
@@ -609,7 +729,10 @@ public class AceRace extends Game {
                 }
                 return -1;
             case 2:
-                for (int i = 0; i < lapTwo.length; i++) {
+                for (int i = 0; i < lapTwo[checkpoint].length; i++) {
+                    if (lapTwo[checkpoint][i] == p) {
+                        return -1;
+                    }
                     if (lapTwo[checkpoint][i] == null) {
                         lapTwo[checkpoint][i] = p;
                         return (i+1);
@@ -617,7 +740,10 @@ public class AceRace extends Game {
                 }
                 return -1;
             case 3:
-                for (int i = 0; i < lapThree.length; i++) {
+                for (int i = 0; i < lapThree[checkpoint].length; i++) {
+                    if (lapThree[checkpoint][i] == p) {
+                        return -1;
+                    }
                     if (lapThree[checkpoint][i] == null) {
                         lapThree[checkpoint][i] = p;
                         return (i+1);
@@ -679,10 +805,19 @@ public class AceRace extends Game {
         Material i = e.getCurrentItem().getType();
         if (i == null) e.setCancelled(true);
         if (i.equals(Material.LEATHER_BOOTS)) e.setCancelled(true);
+
+        if (!(e.getWhoClicked() instanceof Player player)) return;
+
+        int slot = e.getSlot();
+
+        if (slot == 8) {
+            e.setCancelled(true);
+        }
     }
 
     @EventHandler
     public void onInteract(PlayerInteractEvent e) {
+        if (e.getPlayer().getGameMode() == GameMode.SPECTATOR) return;
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK || e.getAction() == Action.RIGHT_CLICK_AIR) {
             AceRacePlayer p = getGamePlayer(e.getPlayer());
             Material playerItem = e.getPlayer().getInventory().getItemInMainHand().getType();
@@ -698,11 +833,53 @@ public class AceRace extends Game {
                 if (playerItem == Material.RED_DYE) firstCheckpoint(e.getPlayer());
                 else if (playerItem == Material.YELLOW_DYE) lastCheckpoint(e.getPlayer());
                 else nextCheckpoint(e.getPlayer());
+            } else if (playerItem == Material.PURPLE_DYE) {
+                if (getState() == GameState.TUTORIAL && timeRemaining > 60) {
+                    e.getPlayer().sendMessage(ChatColor.YELLOW + "Powerups will be disabled with 1 minute remaining!");
+                    PowerupHandler.givePowerupTutorial(p, e.getPlayer().getInventory().getHeldItemSlot());
+                } else {
+                    e.getPlayer().sendMessage(ChatColor.RED + "Powerups have been disabled!");
+                    for (Material m : PowerupHandler.getPowerupMaterials()) {
+                        e.getPlayer().getInventory().remove(m);
+                    }
+                    e.getPlayer().getInventory().remove(Material.PURPLE_DYE);
+                    e.getPlayer().getInventory().remove(Material.ENDER_EYE);
+                }
+            } else if (playerItem == SPECTATOR_ITEM.getType()) {
+                Player player = p.getPlayer();
+                if (getState() == GameState.TUTORIAL && timeRemaining <= 60) {
+                    for (Material m : PowerupHandler.getPowerupMaterials()) {
+                        player.getInventory().remove(m);
+                    }
+                    player.getInventory().remove(Material.PURPLE_DYE);
+                    player.getInventory().remove(Material.ENDER_EYE);
+                }
+                Location loc = player.getLocation();
+                player.sendMessage(String.format(ChatColor.GREEN + "You've entered spectator view for %d seconds!", SPECTATOR_TIME_TICKS / 20));
+                player.sendMessage(ChatColor.YELLOW + "This item will disappear with one minute remaining.");
+                player.setGameMode(GameMode.SPECTATOR);
+                Bukkit.getScheduler().scheduleSyncDelayedTask(MBC.getInstance().getPlugin(), () -> {
+                    player.setGameMode(GameMode.ADVENTURE);
+                    player.teleport(loc);
+                }, SPECTATOR_TIME_TICKS);
             } else {
+                Player player = p.getPlayer();
                 // in all other cases, consider a powerup to be used.
                 // PowerupHandler.usePowerup() will determine appropriate effects if a powerup is used.
                 // if a powerup is not used, no additional effects will occur, and the event will not be cancelled.
-                PowerupHandler.usePowerup(p, playerItem);
+                if (getState() == GameState.TUTORIAL && timeRemaining <= 60) {
+                    player.sendMessage(ChatColor.RED + "Powerups have been disabled!");
+                    for (Material m : PowerupHandler.getPowerupMaterials()) {
+                        player.getInventory().remove(m);
+                    }
+                    player.getInventory().remove(Material.PURPLE_DYE);
+                    player.getInventory().remove(Material.ENDER_EYE);
+                } else {
+                    Material m = player.getInventory().getItemInMainHand().getType();
+                    if (!player.hasCooldown(m)) {
+                        PowerupHandler.usePowerup(p, playerItem, e.getAction() == Action.RIGHT_CLICK_BLOCK, getState() == GameState.TUTORIAL && timeRemaining > 60);
+                    }
+                }
             }
         }
 
@@ -712,6 +889,85 @@ public class AceRace extends Game {
                     Material.CRIMSON_TRAPDOOR, Material.WARPED_TRAPDOOR);
             if(trapdoorList.contains(e.getClickedBlock().getType())) e.setCancelled(true);
         }
+    }
+
+    @EventHandler
+    public void onSnowballHit(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof Snowball snowball)) return;
+        Entity hitEntity = event.getHitEntity();
+        if (!(hitEntity instanceof Player victim)) return;
+
+        Participant victimEventPlayer = Participant.getParticipant(victim);
+        if (victimEventPlayer == null || PowerupHandler.getStarPlayers().contains(victimEventPlayer.getPlayer())) return;
+
+        ProjectileSource shooterSource = snowball.getShooter();
+        if (!(shooterSource instanceof Player attacker)) {
+            return;
+        }
+        Participant attackerEventPlayer = Participant.getParticipant(attacker);
+        if (attackerEventPlayer == null || attackerEventPlayer.getTeam().equals(victimEventPlayer.getTeam())) return;
+        String attackerName = attackerEventPlayer.getFormattedName();
+
+
+        boolean success = PowerupHandler.stunPlayer(victim);
+        if (success) {
+            victim.sendMessage(ChatColor.RED + "You were slowed by " + attackerName + ChatColor.RESET + ChatColor.RED + "!");
+        }
+    }
+
+    //@EventHandler
+    //public void onSpearUse(PlayerItemDamageEvent event) {
+        //Bukkit.broadcastMessage("checkeone");
+        //if (event.getItem().getType().equals(Material.GOLDEN_SPEAR)) {
+            //Bukkit.broadcastMessage("check two");
+            //PowerupHandler.useGoldenLunge(event.getPlayer());
+        //}
+    //}
+
+    @EventHandler
+    private void onAttack(EntityDamageByEntityEvent e) {
+        e.setCancelled(true);
+
+        if (!(e.getEntity() instanceof Player) || !(e.getDamager() instanceof Player)) {
+            return;
+        }
+
+        Participant damager = Participant.getParticipant((Player) e.getDamager());
+        Participant victim = Participant.getParticipant((Player) e.getEntity());
+        if (damager == null || victim == null) {
+            return;
+        }
+
+        if (!PowerupHandler.getStarPlayers().contains(damager.getPlayer()) || damager.getTeam().equals(victim.getTeam())) {
+            return;
+        }
+
+        boolean success = PowerupHandler.stunPlayer(victim.getPlayer());
+        if (success) {
+            victim.getPlayer().sendMessage(ChatColor.RED + "You were stunned by " + damager.getFormattedName() + ChatColor.RESET + ChatColor.RED + "!");
+        }
+    }
+
+    /**
+     * Handle filtering area cloud affected entities.
+     * See the corresponding implementation in the PowerupHandler.java class.
+     *
+     * @see PowerupHandler handleAreaCloudEffect
+     * @param e Standard event for area cloud effect application.
+     */
+    @EventHandler
+    private void onAreaCloud(AreaEffectCloudApplyEvent e) {
+        if (map.powerups)
+            PowerupHandler.handleAreaCloudEffect(e.getEntity(), e.getAffectedEntities().iterator());
+    }
+
+    /**
+     * Prevent inventory manipulation with offhand
+     * @param e PlayerSwapHandItemsEvent
+     */
+    @EventHandler
+    public void swapOffhand(PlayerSwapHandItemsEvent e) {
+        e.setCancelled(true);
     }
 
     @EventHandler

@@ -9,9 +9,7 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Sign;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Player;
+import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.block.Action;
@@ -211,6 +209,11 @@ public class Lobby extends Minigame {
                     for (Player p : Bukkit.getOnlinePlayers()) {
                         p.playSound(p, Sound.ENTITY_CHICKEN_EGG, 1, 1);
                     }
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        p.teleport(new Location(world, 0.5, 0, -44, -180, 0));
+                        p.setGameMode(GameMode.SPECTATOR);
+                        p.setSpectatorTarget(cameraman);
+                    }
                 }
                 case 198 -> {
                     Bukkit.broadcastMessage(ChatColor.BOLD+"\nOur building team: " + ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "BappleBusiness, Grassy311, and _Coookie_!\n");
@@ -353,6 +356,15 @@ public class Lobby extends Minigame {
     }
 
     public void toVoting() {
+        // Prevent pearl hanging
+        if (world != null) {
+            for (Entity entity : world.getEntities()) {
+                if (entity instanceof EnderPearl) {
+                    entity.remove();
+                }
+            }
+        }
+
         HandlerList.unregisterAll(this);
         miniBeepEnd("Mini Beep has ended due to voting!");
         endPvp();
@@ -452,12 +464,12 @@ public class Lobby extends Minigame {
         miniBeepStartable = true;
         pvpStartable = true;
         if (MBC.getInstance().gameNum == 4) {
-            setTimer(420);
+            setTimer(300);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.playSound(p, "igm.lobby", SoundCategory.RECORDS, 1, 1);
             }
         } else {
-            setTimer(121);
+            setTimer(91);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.playSound(p, "igm.lobby", SoundCategory.RECORDS, 1, 1);
             }
@@ -567,6 +579,10 @@ public class Lobby extends Minigame {
         world.setTime(6000);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.teleport(LOBBY);
+        }
+
+        for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
+            p.board.getTeam(p.getTeam().getTeamFullName()).setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
         }
     }
 
@@ -733,12 +749,9 @@ public class Lobby extends Minigame {
             timeRemaining = 15;
         } else {
             MBCTeam intro = teams.get(introCounter++);
-            if (!lastIntro.isEmpty()) {
-                for (Participant p : lastIntro) {
+            for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                     p.getPlayer().setGameMode(GameMode.SPECTATOR);
                     p.getPlayer().setSpectatorTarget(cameraman);
-                }
-                lastIntro.clear();
             }
             lastIntro.addAll(intro.getPlayers());
             String introPlayers = "";
@@ -1103,7 +1116,7 @@ public class Lobby extends Minigame {
 
     public void miniBeepStart() {
         loadCourses();
-        setBeepTimer(75);
+        setBeepTimer(68);
     }
 
     public void miniBeepEnd() {
@@ -1490,16 +1503,21 @@ public class Lobby extends Minigame {
         if (getState().equals(GameState.END_ROUND) && timeRemaining > 60 || getState().equals(GameState.TUTORIAL) && timeRemaining > 20) {
             e.getPlayer().setGameMode(GameMode.SPECTATOR);
             e.getPlayer().setSpectatorTarget(cameraman);
-        } else {
-            Player p = e.getPlayer();
-            p.teleport(LOBBY);
-            p.getInventory().clear();
-            p.setInvulnerable(false);
-            p.removePotionEffect(PotionEffectType.NIGHT_VISION);
-            p.removePotionEffect(PotionEffectType.RESISTANCE);
-            p.addPotionEffect(MBC.SATURATION);
-            p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, PotionEffect.INFINITE_DURATION, 10, false, false));
         }
+        Player p = e.getPlayer();
+        p.teleport(LOBBY);
+        p.getInventory().clear();
+        p.setInvulnerable(false);
+        p.removePotionEffect(PotionEffectType.NIGHT_VISION);
+        p.removePotionEffect(PotionEffectType.RESISTANCE);
+        p.addPotionEffect(MBC.SATURATION);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, PotionEffect.INFINITE_DURATION, 10, false, false));
+        if (!(MBC.getInstance().getMinigame() instanceof Quickfire)) {
+            p.getPlayer().setMaxHealth(20);
+            p.getPlayer().setHealth(p.getPlayer().getMaxHealth());
+        }
+        Participant par = Participant.getParticipant(p);
+        par.board.getTeam(par.getTeam().getTeamFullName()).setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
     }
 
     /**

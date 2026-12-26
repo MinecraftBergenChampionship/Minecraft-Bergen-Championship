@@ -5,10 +5,7 @@ import me.kotayka.mbc.gameMaps.skybattleMap.Campfire;
 import me.kotayka.mbc.gameMaps.skybattleMap.Endlantis;
 import me.kotayka.mbc.gameMaps.skybattleMap.Icelantis;
 import me.kotayka.mbc.gameMaps.skybattleMap.SkybattleMap;
-import me.kotayka.mbc.gamePlayers.LockdownPlayer;
-import me.kotayka.mbc.gamePlayers.PowerTagPlayer;
 import me.kotayka.mbc.gamePlayers.SkybattlePlayer;
-import me.kotayka.mbc.gamePlayers.SpleefPlayer;
 
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -24,13 +21,14 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scoreboard.Team;
 
 import java.util.*;
 
 public class Skybattle extends Game {
     public final Particle.DustOptions BORDER_PARTICLE = new Particle.DustOptions(Color.RED, 3);
     public final Particle.DustOptions TOP_BORDER_PARTICLE = new Particle.DustOptions(Color.ORANGE, 3);
-    public SkybattleMap map = new Endlantis(this);
+    public SkybattleMap map = new Icelantis(this);
     public Map<UUID, SkybattlePlayer> skybattlePlayerMap = new HashMap<>();
     // Primed TNT Entity, Player (that placed that block); used for determining kills since primed tnt is spawned by world
     public Map<Entity, Player> TNTPlacers = new HashMap<Entity, Player>(5);
@@ -39,19 +37,19 @@ public class Skybattle extends Game {
     public Map<Entity,Player> witchSpawners = new HashMap<>();
      private final int ORIGINAL_KILL_POINTS_18 = 9;
     private final int ORIGINAL_KILL_POINTS_24 = 10;
-    private final int ORIGINAL_KILL_POINTS = ORIGINAL_KILL_POINTS_18;
+    private final int ORIGINAL_KILL_POINTS = ORIGINAL_KILL_POINTS_24;
 
     private final int THREE_KILL_POINTS_18 = 7;
     private final int THREE_KILL_POINTS_24 = 8;
-    private final int THREE_KILL_POINTS = THREE_KILL_POINTS_18;
+    private final int THREE_KILL_POINTS = THREE_KILL_POINTS_24;
 
     private final int SIX_KILL_POINTS_18 = 6;
     private final int SIX_KILL_POINTS_24 = 7;
-    private final int SIX_KILL_POINTS = SIX_KILL_POINTS_18;
+    private final int SIX_KILL_POINTS = SIX_KILL_POINTS_24;
 
     private final int NINE_KILL_POINTS_18 = 5;
     private final int NINE_KILL_POINTS_24 = 6;
-    private final int NINE_KILL_POINTS = NINE_KILL_POINTS_18;
+    private final int NINE_KILL_POINTS = NINE_KILL_POINTS_24;
     private int deadTeams = 0; // just to avoid sync issues w/teamsAlive.size()
     private Map<MBCTeam, Integer> teamPlacements = new HashMap<>();
     private final int SURVIVAL_POINTS = 1;
@@ -126,6 +124,7 @@ public class Skybattle extends Game {
             p.getPlayer().removePotionEffect(PotionEffectType.INFESTED);
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 60, 255, false, false));
             p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, PotionEffect.INFINITE_DURATION, 255, false, false));
+            p.board.getTeam(p.getTeam().getTeamFullName()).setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             if (roundNum == 1) {
                 skybattlePlayerMap.put(p.getPlayer().getUniqueId(), new SkybattlePlayer(p));
                 playersAlive.add(p);
@@ -422,8 +421,8 @@ public class Skybattle extends Game {
                 if (p.getTeam() == MBC.getInstance().spectator) continue;
                 if (teamPlacements.get(t) == null) continue;
                 int placement = teamPlacements.get(t);
-                p.addCurrentScore(TEAM_BONUSES_3[placement-1] / t.getPlayers().size());
-                p.getPlayer().sendMessage(ChatColor.GREEN + "Your team came in " + getPlace(placement) + "!" + MBC.scoreFormatter((int)(TEAM_BONUSES_3[placement-1] / t.getPlayers().size())));
+                p.addCurrentScore(TEAM_BONUSES_4[placement-1] / t.getPlayers().size());
+                p.getPlayer().sendMessage(ChatColor.GREEN + "Your team came in " + getPlace(placement) + "!" + MBC.scoreFormatter((int)(TEAM_BONUSES_4[placement-1] / t.getPlayers().size())));
             }
         }
     }
@@ -558,20 +557,19 @@ public class Skybattle extends Game {
         // for any general attack
         if (e.getDamager() instanceof Player) {
             player.lastDamager = (Player) e.getDamager();
+            ItemStack i = ((Player) e.getDamager()).getInventory().getItemInMainHand();
+            if (i != null && i.getType().name().contains("AXE")) {
+                double newDamage = e.getDamage() *0.75;
+                e.setDamage(newDamage);
+            }
         }
     }
 
     @EventHandler
     public void onProjectileHit(ProjectileHitEvent e) {
-        // TODO this isn't registering for some reason
         if (!isGameActive()) return;
         if (e.getHitEntity() == null) return;
         if (!(e.getEntity().getShooter() instanceof Player) || !(e.getHitEntity() instanceof Player)) return;
-
-        /* temp
-        if(e.getEntityType() != EntityType.SNOWBALL) return;
-        if(!(e.getEntity().getShooter() instanceof Player) || !(e.getHitEntity() instanceof Player)) return;
-        */
 
         SkybattlePlayer player = skybattlePlayerMap.get(e.getHitEntity().getUniqueId());
         Participant damager = Participant.getParticipant((Player) e.getEntity().getShooter());
@@ -582,9 +580,9 @@ public class Skybattle extends Game {
         if (e.getEntity() instanceof Snowball) {
             snowballHit((Snowball) e.getEntity(), player.getPlayer());
             player.lastDamager = damager.getPlayer();
-            return;
+        } else {
+            player.lastDamager = (Player) e.getEntity().getShooter();
         }
-        player.lastDamager = (Player) e.getEntity().getShooter();
     }
 
     @EventHandler

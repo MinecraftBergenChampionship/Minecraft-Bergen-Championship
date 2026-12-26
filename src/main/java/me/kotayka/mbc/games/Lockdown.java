@@ -37,6 +37,7 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -46,6 +47,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
@@ -62,8 +64,6 @@ import me.kotayka.mbc.Participant;
 import me.kotayka.mbc.gameMaps.lockdownMaps.Abandoned;
 import me.kotayka.mbc.gameMaps.lockdownMaps.LockdownMap;
 import me.kotayka.mbc.gamePlayers.LockdownPlayer;
-import me.kotayka.mbc.gamePlayers.PowerTagPlayer;
-import me.kotayka.mbc.gamePlayers.SpleefPlayer;
 
 public class Lockdown extends Game {
     public LockdownMap map = new Abandoned(this);
@@ -295,6 +295,7 @@ public class Lockdown extends Game {
                 for (LockdownPlayer p : lockdownPlayerMap.values()) {
                     p.getPlayer().setInvulnerable(false);
                     p.getPlayer().setGameMode(GameMode.SURVIVAL);
+                    p.getPlayer().removePotionEffect(PotionEffectType.RESISTANCE);
 
                     if (roundNum != 3) {
                         p.getPlayer().removePotionEffect(PotionEffectType.WEAKNESS);
@@ -306,51 +307,6 @@ public class Lockdown extends Game {
             }
         } else if (getState().equals(GameState.ACTIVE)) {
             repeatingSneakEvent();
-            if (timeRemaining == 235) {
-                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking in 10 seconds! All outer rooms will soon be closed!");
-                for (LockdownPlayer p : lockdownPlayerMap.values()) {
-                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING IN 10 SECONDS!", "", 20, 60, 20);
-                    p.getPlayer().playSound(p.getPlayer(), Sound.BLOCK_BEACON_DEACTIVATE, 1, 1);
-                }
-            }
-            if (timeRemaining == 225) {
-                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking!");
-                for (LockdownPlayer p : lockdownPlayerMap.values()) {
-                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING!", "", 20, 60, 20);
-                    p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WITHER_SPAWN, 1, 1);
-                }
-                border.setSize(154, 45);
-            }
-            if (timeRemaining == 130) {
-                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking in 10 seconds! All rooms except the middle will soon be closed!");
-                for (LockdownPlayer p : lockdownPlayerMap.values()) {
-                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING IN 10 SECONDS!", "", 20, 60, 20);
-                    p.getPlayer().playSound(p.getPlayer(), Sound.BLOCK_BEACON_DEACTIVATE, 1, 1);
-                }
-            }
-            if (timeRemaining == 120) {
-                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking!");
-                for (LockdownPlayer p : lockdownPlayerMap.values()) {
-                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING!", "", 20, 60, 20);
-                    p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WITHER_SPAWN, 1, 1);
-                }
-                border.setSize(76, 45);
-            }
-            if (timeRemaining == 55) {
-                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking! Use the evacuation zone to escape!");
-                for (LockdownPlayer p : lockdownPlayerMap.values()) {
-                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING IN 10 SECONDS!", "", 20, 60, 20);
-                    p.getPlayer().playSound(p.getPlayer(), Sound.BLOCK_BEACON_DEACTIVATE, 1, 1);
-                }
-            }
-            if (timeRemaining == 45) {
-                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Final border closing!");
-                for (LockdownPlayer p : lockdownPlayerMap.values()) {
-                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING!", "Escape if you can!", 20, 60, 20);
-                    p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WITHER_SPAWN, 1, 1);
-                }
-                border.setSize(6, 45);
-            }
             if (timeRemaining == 0) {
                 if (cooldownTaskID != -1) {
                     Bukkit.getScheduler().cancelTask(cooldownTaskID);
@@ -361,6 +317,7 @@ public class Lockdown extends Game {
                     p.getPlayer().sendMessage(ChatColor.RED + "You got locked in! You earn no escape points.");
                     p.getPlayer().getInventory().clear();
                     p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WARDEN_SONIC_BOOM, 1, 1);
+                    p.getPlayer().setInvulnerable(true);
                 }
                 woolPoints();
                 if (roundNum < 3) {
@@ -376,12 +333,51 @@ public class Lockdown extends Game {
                     for (Player p : Bukkit.getOnlinePlayers()) {
                         p.stopSound("igm.lockdown", SoundCategory.RECORDS);
                         p.getPlayer().removePotionEffect(PotionEffectType.LEVITATION);
+                        p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 900, 10, false, false));
                     }
                     timeRemaining = 40;
                     setGameState(GameState.END_GAME);
                 }
+            } else if (timeRemaining == 235) {
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking in 10 seconds! All outer rooms will soon be closed!");
+                for (LockdownPlayer p : lockdownPlayerMap.values()) {
+                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING IN 10 SECONDS!", "", 20, 60, 20);
+                    p.getPlayer().playSound(p.getPlayer(), Sound.BLOCK_BEACON_DEACTIVATE, 1, 1);
+                }
+            } else if (timeRemaining == 225) {
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking!");
+                for (LockdownPlayer p : lockdownPlayerMap.values()) {
+                    p.getPlayer().sendTitle(ChatColor.RED + "BORDER SHRINKING!", "", 20, 60, 20);
+                    p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WITHER_SPAWN, 1, 1);
+                }
+                border.setSize(154, 45);
+            } else if (timeRemaining == 130) {
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking in 10 seconds! All rooms except the middle will soon be closed!");
+                for (LockdownPlayer p : lockdownPlayerMap.values()) {
+                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING IN 10 SECONDS!", "", 20, 60, 20);
+                    p.getPlayer().playSound(p.getPlayer(), Sound.BLOCK_BEACON_DEACTIVATE, 1, 1);
+                }
+            } else if (timeRemaining == 120) {
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking!");
+                for (LockdownPlayer p : lockdownPlayerMap.values()) {
+                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING!", "", 20, 60, 20);
+                    p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WITHER_SPAWN, 1, 1);
+                }
+                border.setSize(76, 45);
+            } else if (timeRemaining == 55) {
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Border shrinking! Use the evacuation zone to escape!");
+                for (LockdownPlayer p : lockdownPlayerMap.values()) {
+                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING IN 10 SECONDS!", "", 20, 60, 20);
+                    p.getPlayer().playSound(p.getPlayer(), Sound.BLOCK_BEACON_DEACTIVATE, 1, 1);
+                }
+            } else if (timeRemaining == 45) {
+                Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "Final border closing!");
+                for (LockdownPlayer p : lockdownPlayerMap.values()) {
+                    p.getPlayer().sendTitle(ChatColor.RED+"BORDER SHRINKING!", "Escape if you can!", 20, 60, 20);
+                    p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_WITHER_SPAWN, 1, 1);
+                }
+                border.setSize(6, 45);
             }
-
         } else if (getState().equals(GameState.END_ROUND)) {
             if (timeRemaining == 5) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
@@ -714,7 +710,7 @@ public class Lockdown extends Game {
             int z = (l.getBlockZ());
 
             Block check = new Location(map.getWorld(), x, 1, z).getBlock();
-            if (check.getType().equals(Material.WAXED_EXPOSED_COPPER_BULB) && p.getY() < 4.5) {
+            if (check.getType().equals(Material.WAXED_EXPOSED_COPPER_BULB) && p.getY() < 6) {
                 p.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "You are now escaping!" + ChatColor.RESET + "" + ChatColor.RED + 
                                                 " Hold shift and wait 5 seconds.");
                 p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 100, 7, false, false));
@@ -792,57 +788,62 @@ public class Lockdown extends Game {
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent e) {
         if (e.getPlayer().getGameMode() == GameMode.SPECTATOR) return;
-        if (!isGameActive()) return;
-
+        if (!isGameActive()) {
+            Player player = e.getPlayer();
+            Material heldItem = player.getInventory().getItemInMainHand().getType();
+            if ((heldItem == Material.SPLASH_POTION && e.getHand() == EquipmentSlot.HAND) || (player.getInventory().getItemInOffHand().getType() == Material.SPLASH_POTION  && e.getHand() == EquipmentSlot.OFF_HAND)) {
+                e.setCancelled(true);
+            }
+            return;
+        }
         if(e.getAction() == Action.RIGHT_CLICK_BLOCK) {
             Set<Material> trapdoorList = Set.of(Material.OAK_TRAPDOOR, Material.DARK_OAK_TRAPDOOR, Material.SPRUCE_TRAPDOOR, Material.BIRCH_TRAPDOOR,
                                         Material.ACACIA_TRAPDOOR, Material.CHERRY_TRAPDOOR, Material.MANGROVE_TRAPDOOR, Material.JUNGLE_TRAPDOOR,
                                         Material.CRIMSON_TRAPDOOR, Material.WARPED_TRAPDOOR);
-            if(trapdoorList.contains(e.getClickedBlock().getType())) e.setCancelled(true);
+            if(trapdoorList.contains(e.getClickedBlock().getType())) {
+                e.setCancelled(true);
+                return;
+            }
         }
 
-        // handle shooting paintballs
+        // handle shooting paintballs and potions
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK || e.getAction() == Action.RIGHT_CLICK_AIR) {
             Player player = e.getPlayer();
             Material heldItem = player.getInventory().getItemInMainHand().getType();
             if (heldItem == Material.DIAMOND_HORSE_ARMOR) {
                 shootPaintball(player);
-            } else if ((heldItem == Material.SPLASH_POTION && e.getHand() == EquipmentSlot.HAND) || (player.getInventory().getItemInOffHand().getType() == Material.SPLASH_POTION  && e.getHand() == EquipmentSlot.OFF_HAND)) {
+            }
+            if ((heldItem == Material.SPLASH_POTION && e.getHand() == EquipmentSlot.HAND) || (player.getInventory().getItemInOffHand().getType() == Material.SPLASH_POTION  && e.getHand() == EquipmentSlot.OFF_HAND)) {
                 LockdownPlayer lockdownPlayer = lockdownPlayerMap.get(player.getUniqueId());
-                if (lockdownPlayer != null) handlePotionStatus(lockdownPlayer);
+                if (lockdownPlayer.getPlayer().hasCooldown(HEAL_POTION.getType())) {
+                    e.setCancelled(true);
+                    return;
+                }
+                handlePotionStatus(lockdownPlayer);
             }
         }
-    }
-
-    @EventHandler
-    public void onSwapHandItems(PlayerSwapHandItemsEvent e) {
-        if (e.getOffHandItem() != null && e.getOffHandItem().getType() == Material.SPLASH_POTION) {
-            e.setCancelled(true);
-        }
-        if (e.getOffHandItem() != null && e.getMainHandItem().getType() == Material.SPLASH_POTION) {
-            e.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onInventoryClick(InventoryClickEvent e) {
-        if (e.getCursor() != null && e.getCursor().getType() == Material.SPLASH_POTION) {
-            if (e.getSlot() == 40) { // Slot 40 is the offhand slot
-                e.setCancelled(true);
-            }
-    }   
     }
 
     /**
      * Spawns a snowball projectile from `shooter`
      * {@link #onPlayerInteract} calls this function on valid shot attempt.
      * @param shooter The player who is shooting.
+     * Reference
+     * <a href="https://github.com/GorgeousOne/Minecraft-Paintball/blob/e9becad2bd0bc6fc600b3a20daaf51d2963d3c66/src/main/java/me/gorgeousone/paintball/kit/AbstractKit.java#L70">...</a>
      */
     private void shootPaintball(Player shooter) {
         if (canShoot.containsKey(shooter.getUniqueId()) && canShoot.get(shooter.getUniqueId())) {
             Snowball proj = shooter.launchProjectile(Snowball.class);
-            proj.setVelocity(proj.getVelocity().multiply(1.25));
-            shooter.playSound(shooter.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1, 2);
+            proj.setShooter(shooter);
+            Vector facing = shooter.getLocation().getDirection();
+            proj.setVelocity(facing.clone().multiply(1.75));
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (player.getUniqueId() == shooter.getUniqueId()) {
+                    player.playSound(shooter.getEyeLocation(), Sound.ENTITY_CHICKEN_EGG, .5f, 1.35f);
+                } else {
+                    player.playSound(shooter.getEyeLocation(), Sound.ENTITY_CHICKEN_EGG, .5f, 1.15f);
+                }
+            }
 
             canShoot.put(shooter.getUniqueId(), false);
             cooldowns.put(shooter.getUniqueId(), System.currentTimeMillis());
@@ -857,16 +858,15 @@ public class Lockdown extends Game {
      * @param player Player who threw the potion
      */
     private void handlePotionStatus(LockdownPlayer player) {
-       player.setPotion(false);
         Bukkit.getScheduler().scheduleSyncDelayedTask(MBC.getInstance().getPlugin(), new Runnable() {
             @Override
             public void run() {
+                player.getPlayer().setCooldown(HEAL_POTION.getType(), 540);
                 if (player.getPlayer().getGameMode() == GameMode.SURVIVAL && isGameActive()) {
-                    player.setPotion(true);
                     player.getPlayer().getInventory().addItem(HEAL_POTION);
                 }
             }
-        }, 600);
+        }, 60L);
     }
 
     /**
@@ -1344,10 +1344,13 @@ public class Lockdown extends Game {
         if (shooter.getTeam().getTeamName().equals(hit.getTeam().getTeamName())) return;
 
         Player hitPlayer = hit.getPlayer();
-        Vector velocity = projectile.getVelocity();
         projectile.remove();
 
         Participant damaged = Participant.getParticipant(hitPlayer);
+
+        if (hitPlayer.getNoDamageTicks() > 0) {
+            return;
+        }
 
         shooter.getPlayer().playSound(shooter.getPlayer(), Sound.ENTITY_ARROW_HIT_PLAYER, 1, 1);
         hit.getPlayer().playSound(hit.getPlayer(), Sound.BLOCK_GLASS_BREAK, 1, 1.5f);
@@ -1620,6 +1623,7 @@ public class Lockdown extends Game {
         if (p == null) return;
         p.lastDamager = null;
         p.setPlayer(e.getPlayer());
+        e.getPlayer().setInvulnerable(false);
 
         // if log back in during paused/starting, manually teleport them
         if (!(getState().equals(GameState.PAUSED)) && !(getState().equals(GameState.STARTING))) {
