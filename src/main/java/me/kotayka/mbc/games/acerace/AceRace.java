@@ -335,8 +335,6 @@ public class AceRace extends Game {
             AceRacePlayer acePlayer = getGamePlayer(player);
 
             if (acePlayer == null) continue;
-            if (PowerupHandler.getStarPlayers().contains(
-                    acePlayer.getPlayer())) continue;
 
             int checkpoint = acePlayer.checkpoint;
 
