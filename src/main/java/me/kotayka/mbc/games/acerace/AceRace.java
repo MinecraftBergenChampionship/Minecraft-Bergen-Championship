@@ -57,7 +57,7 @@ public class AceRace extends Game {
     private BukkitRunnable minecartTickTask;
 
     private static final double MINECART_SPEED = 0.4;
-    private static final long GRACE_PERIOD_MS = 600;
+    private static final long GRACE_PERIOD_MS = 800;
     private static final List<Location> TRACK_SPAWN_LOCATIONS = new ArrayList<>();
     private final Map<Location, Long> spawnLocationCooldowns = new HashMap<>();
 
@@ -215,7 +215,7 @@ public class AceRace extends Game {
             }
         };
 
-        minecartSpawnTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 4L);
+        minecartSpawnTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 3L);
     }
 
     @EventHandler
@@ -341,7 +341,7 @@ public class AceRace extends Game {
 
             // Directly hit players bypass the explosion radius check.
             if (!player.equals(hitPlayer)
-                    && player.getLocation().distanceSquared(loc) > 12.0) {
+                    && player.getLocation().distanceSquared(loc) > 6.0) {
                 continue;
             }
 
