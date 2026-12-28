@@ -261,6 +261,8 @@ public class BuildMart extends Game {
                 }
                 setGameState(GameState.END_GAME);
                 timeRemaining = 23;
+            } else if (timeRemaining == 480 || timeRemaining == 240 || timeRemaining == 600) {
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + "Tip: use /checkbuild in your plot!");
             }
             else if (timeRemaining == 250 || timeRemaining == 500) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
