@@ -24,7 +24,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -72,6 +74,7 @@ public class SurvivalGames extends Game {
     private BossBar bossBar;
 
     private List<Location> chestLocs = new ArrayList<>();
+    private final Material RESPAWN_TOTEM = Material.END_CRYSTAL;
 
     // SCORING
     public final int KILL_POINTS_INITIAL_18 = 13;
@@ -168,7 +171,7 @@ public class SurvivalGames extends Game {
             playerDamage.put(p.getPlayer(), 0.0);
             p.getPlayer().getInventory().clear();
             p.getPlayer().setMaxHealth(40);
-            ItemStack endCrystal = new ItemStack(Material.END_CRYSTAL);
+            ItemStack endCrystal = new ItemStack(RESPAWN_TOTEM);
 
             ItemMeta meta = endCrystal.getItemMeta();
             if (meta != null) {
@@ -420,12 +423,30 @@ public class SurvivalGames extends Game {
                     p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
                     p.setMaxHealth(20);
                 }
+                for (RespawnTotem h : respawnTotemList) {
+                    h.inUse = false;
+                    h.placed = false;
+                    h.used = false;
+
+                    if (h.armorStand != null) {
+                        h.armorStand.remove();
+                        h.armorStand = null;
+                    }
+                }
+                respawnTotemList.clear();
+                for (MBCTeam t : getValidTeams()) {
+                    RespawnTotem h = new RespawnTotem(t);
+                    horcruxMap.put(t, h);
+                    respawnTotemList.add(h);
+                }
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Kill & damage points are decreasing!");
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Respawn totems have been disabled!");
                 bossBar.removeAll();
                 bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "KILL / DAMAGE POINTS REDUCED HEAVILY", BarColor.RED, BarStyle.SOLID);
                 bossBar.setVisible(true);
                 for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                     bossBar.addPlayer(p.getPlayer());
+                    p.getPlayer().getInventory().remove(RESPAWN_TOTEM);
                 }
             } else if (timeRemaining == 60) {
                 damageStage = DamageStage.DEATHMATCH;
@@ -625,6 +646,13 @@ public class SurvivalGames extends Game {
     }
 
     @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        if (e.getMainHandItem().getType() == RESPAWN_TOTEM || e.getOffHandItem().getType() == RESPAWN_TOTEM) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
     public void fallDamage(EntityDamageEvent e) {
         // cancel fall damage during grace period
         if (e.getEntity() instanceof Player) {
@@ -715,7 +743,7 @@ public class SurvivalGames extends Game {
     private void removeEndCrystal(Player player) {
         // Remove one end crystal from the player's inventory
         for (ItemStack item : player.getInventory().getContents()) {
-            if (item != null && item.getType() == Material.END_CRYSTAL) {
+            if (item != null && item.getType() == RESPAWN_TOTEM) {
                 item.setAmount(item.getAmount() - 1);
                 if (item.getAmount() <= 0) {
                     player.getInventory().remove(item);
@@ -762,7 +790,7 @@ public class SurvivalGames extends Game {
 
             if (block != null && e.getBlockFace() == org.bukkit.block.BlockFace.UP) {
                 ItemStack item = e.getItem();
-                if (item != null && item.getType() == Material.END_CRYSTAL && getState().equals(GameState.ACTIVE)) {
+                if (item != null && item.getType() == RESPAWN_TOTEM && getState().equals(GameState.ACTIVE)) {
                     for (Participant participant : MBC.getInstance().players) {
                         if (participant.getTeam().equals(person.getTeam())) {
                             removeEndCrystal(participant.getPlayer());
@@ -1238,12 +1266,28 @@ public class SurvivalGames extends Game {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        // prevent moving Respawn totems
+        if (e.getView().getType() != InventoryType.CRAFTING && e.getCurrentItem() != null && e.getCurrentItem().getType() == RESPAWN_TOTEM) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // prevent hotkey manipulation
+        if (e.getClick() == ClickType.NUMBER_KEY) {
+            int slot = e.getHotbarButton();
+            ItemStack item = p.getInventory().getItem(slot);
+            if (item != null && item.getType() == RESPAWN_TOTEM) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+
         if (e.getView().getTitle().equals("Enchanting")) {
             // handle custom enchants;
             handleEnchantGUI(e);
             return;
         }
-        Player p = (Player) e.getWhoClicked();
         ItemStack book = e.getCursor();
         if (book.getType() != Material.ENCHANTED_BOOK) return;
         ItemStack tool = e.getCurrentItem();
