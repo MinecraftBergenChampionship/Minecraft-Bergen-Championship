@@ -176,6 +176,7 @@ public class Quickfire extends FinaleGame {
         UUID jocelyn = UUID.fromString("d5cd3d2c-907b-4827-aa32-e88e2825147a");
         UUID curvedrain = UUID.fromString("fe7c6296-4017-4cd1-a9b5-107749fd45b4");
         UUID sussy = UUID.fromString("e80f96b3-d363-4e90-bb9a-83266014df10");
+        UUID phoenix = UUID.fromString("e60d2fa8-82fd-421a-8188-c4c8859e6500");
 
         playerWalkoutSongs.put(cam, "walkout.bigkirbypuff");
         playerWalkoutSongs.put(collin, "walkout.rspacerr");
@@ -212,6 +213,7 @@ public class Quickfire extends FinaleGame {
         playerWalkoutSongs.put(jocelyn, "walkout.aioqiia");
         playerWalkoutSongs.put(curvedrain, "walkout.curvedrain");
         playerWalkoutSongs.put(sussy, "walkout.sussy");
+        playerWalkoutSongs.put(phoenix, "walkout.magari");
 
         playerWalkoutBlurbs.put(cam, "The worldwide #1 supporter of milk...");
         playerWalkoutBlurbs.put(collin, "He's unemployed, so you know he's good...");
@@ -246,8 +248,9 @@ public class Quickfire extends FinaleGame {
         playerWalkoutBlurbs.put(elliot, "Just waking up from his nap to win Quickfire...");
         playerWalkoutBlurbs.put(liam, "Visiting from Neptune to negotiate with earthly governments...");
         playerWalkoutBlurbs.put(jocelyn, "She's able to eloquently communicate with lemurs...");
-        playerWalkoutBlurbs.put(curvedrain, "He's ready to steal... the MOON!!!");
+        playerWalkoutBlurbs.put(curvedrain, "Feathered by the moonlight...");
         playerWalkoutBlurbs.put(sussy, "Here to catch the impostor...");
+        playerWalkoutBlurbs.put(phoenix, "does anyone want to play guilty gear after this");
 
         playerWalkoutSongNames.put(cam, "Sleepyhead, Passion Pit");
         playerWalkoutSongNames.put(collin, "Clarity (Muffoxx Edit), Zedd");
@@ -268,7 +271,7 @@ public class Quickfire extends FinaleGame {
         playerWalkoutSongNames.put(pickle, "Pickle Song");
         playerWalkoutSongNames.put(noah, "Steve Intro, Super Smash Bros. Ultimate");
         playerWalkoutSongNames.put(queakie, "We Like to Party, Vengaboys");
-        playerWalkoutSongNames.put(penguin, "Traitor, Olivia Rodrigo (JoJo Siwa cover)");
+        playerWalkoutSongNames.put(penguin, "You Wish You Were Me, Raini Rodriguez");
         playerWalkoutSongNames.put(ehnry, "Get Outside, Youtube Audio Library");
         playerWalkoutSongNames.put(sam, "I Wish that Heaven had a Phone to Call You Up");
         playerWalkoutSongNames.put(blueboy, "Eatin' Rats, Mewgenics");
@@ -282,8 +285,9 @@ public class Quickfire extends FinaleGame {
         playerWalkoutSongNames.put(elliot, "iPod Touch, Ninajirachi");
         playerWalkoutSongNames.put(liam, "Shake Back, Kodak Black");
         playerWalkoutSongNames.put(jocelyn, "Hard Times, Paramore");
-        playerWalkoutSongNames.put(curvedrain, "Walk Ahead, Blood Red Sun");
+        playerWalkoutSongNames.put(curvedrain, "12 Days of Christmas");
         playerWalkoutSongNames.put(sussy, "Mio Mao, Piero Barbetti");
+        playerWalkoutSongNames.put(phoenix, "Marigold, Periphery");
     }
 
     @Override

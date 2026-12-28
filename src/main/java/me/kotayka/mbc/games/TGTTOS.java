@@ -72,9 +72,10 @@ public class TGTTOS extends Game {
     private List<TGTTOSMap> maps = new ArrayList<>(
             Arrays.asList(new Pit(), new Meatball(), new Walls(),
                     new Cliffs(), new Skydive(), new Boats(), 
-                    new Glide(), new SquidGame(), new Trident()
+                    new Glide(), new SquidGame(), new Trident(), 
+                    new Temple(), new Freeway()
             ));
-    private List<TGTTOSMap> mapsFirst = new ArrayList<>(Arrays.asList(new Temple(), new Freeway()));
+    private List<TGTTOSMap> mapsFirst = new ArrayList<>();
 
     private List<Participant> finishedParticipants;
     private ArrayList<String> deathMessages = new ArrayList<>();

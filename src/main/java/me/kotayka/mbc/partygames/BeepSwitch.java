@@ -503,6 +503,34 @@ public class BeepSwitch extends PartyGame {
         p.getPlayer().playSound(p.getPlayer(), "sfx.kill_coins", SoundCategory.BLOCKS, 0.5f, 1);
         p.getPlayer().removePotionEffect(PotionEffectType.SPEED);
 
+        String coursename = beepTestMaps.get(path).get(teamProgress[path]).getName().trim();
+        switch (path) {
+            case 1:
+                if (teamProgress[path] <= 0) {
+                    coursename = beepTestMaps.get(path-1).get(teamProgress[path]).getName().trim();
+                }
+                else {
+                    coursename = beepTestMaps.get(path).get(teamProgress[path]-1).getName().trim();
+                }
+                break;
+            case 2:
+                if (teamProgress[path] <= 1) {
+                    coursename = beepTestMaps.get(path-1).get(teamProgress[path]).getName().trim();
+                }
+                else {
+                    coursename = beepTestMaps.get(path).get(teamProgress[path]-1).getName().trim();
+                }
+                break;
+            case 3:
+                if (teamProgress[path] <= 2) {
+                    coursename = beepTestMaps.get(path-1).get(teamProgress[path]).getName().trim();
+                }
+                else {
+                    coursename = beepTestMaps.get(path).get(teamProgress[path]-1).getName().trim();
+                }
+                break;
+        }
+
         String courseComplete = p.getFormattedName() + " has completed " + (path+1) + "-" + (teamProgress[path]+1) + ": " + 
                             ChatColor.BOLD + "" + ChatColor.GOLD + beepTestMaps.get(path).get(teamProgress[path]).getName().trim() + "!";
         Bukkit.broadcastMessage(courseComplete);
