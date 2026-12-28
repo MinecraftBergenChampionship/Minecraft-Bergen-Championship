@@ -267,6 +267,16 @@ public class BuildMart extends Game {
                     p.stopSound("igm.build_mart", SoundCategory.RECORDS);
                     p.playSound(p, "igm.build_mart", SoundCategory.RECORDS, 1, 1);
                 }
+            } else if (timeRemaining == 300) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_GHAST_WARN, 1, 1);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + "Game ends in 5 minutes!");
+            } else if (timeRemaining == 120) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_GHAST_WARN, 1, 1);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + "Game ends in 2 minutes!");
             }
         } else if (getState().equals(GameState.END_GAME)) {
             teamGameEndEvents();
