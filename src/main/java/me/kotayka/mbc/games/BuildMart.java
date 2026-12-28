@@ -104,6 +104,7 @@ public class BuildMart extends Game {
         //HARD_FIRST_BUILDS.add(new Build(new Location(BUILD_WORLD, -186, 185, -58))); //dungeon
 
         //christmas
+        // EASY_FIRST_BUILDS.add(new Build(new Location(BUILD_WORLD, -438, 185, 2)));
         EASY_FIRST_BUILDS.add(new Build(new Location(BUILD_WORLD, -321, 185, 2))); //reindeer
         EASY_FIRST_BUILDS.add(new Build(new Location(BUILD_WORLD, -330, 185, 2))); //baby penguins
         EASY_FIRST_BUILDS.add(new Build(new Location(BUILD_WORLD, -339, 185, 2))); //candy canes
@@ -260,12 +261,24 @@ public class BuildMart extends Game {
                 }
                 setGameState(GameState.END_GAME);
                 timeRemaining = 23;
+            } else if (timeRemaining == 480 || timeRemaining == 240 || timeRemaining == 600) {
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + "Tip: use /checkbuild in your plot!");
             }
             else if (timeRemaining == 250 || timeRemaining == 500) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.stopSound("igm.build_mart", SoundCategory.RECORDS);
                     p.playSound(p, "igm.build_mart", SoundCategory.RECORDS, 1, 1);
                 }
+            } else if (timeRemaining == 300) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_GHAST_WARN, 1, 1);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + "Game ends in 5 minutes!");
+            } else if (timeRemaining == 120) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_GHAST_WARN, 1, 1);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + "Game ends in 2 minutes!");
             }
         } else if (getState().equals(GameState.END_GAME)) {
             teamGameEndEvents();
@@ -577,7 +590,12 @@ public class BuildMart extends Game {
             Block b = e.getClickedBlock();
             BuildMartTeam t = getTeam(Participant.getParticipant(e.getPlayer()));
             for (int i = 0; i < NUM_PLOTS_PER_TEAM; i++) {
+                BuildPlot example = t.getPlots()[i][0];
                 BuildPlot plot = t.getPlots()[i][1];
+                if (example.inBuildPlot(b.getLocation())) {
+                    e.setCancelled(true);
+                    return;
+                }
                 if (!(plot.inBuildPlot(b.getLocation()))) continue;
                 if ((plot.getBuild().checkBuild(plot.getMIDPOINT()))) {
                     completeBuild(t, plot);
