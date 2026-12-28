@@ -588,7 +588,12 @@ public class BuildMart extends Game {
             Block b = e.getClickedBlock();
             BuildMartTeam t = getTeam(Participant.getParticipant(e.getPlayer()));
             for (int i = 0; i < NUM_PLOTS_PER_TEAM; i++) {
+                BuildPlot example = t.getPlots()[i][0];
                 BuildPlot plot = t.getPlots()[i][1];
+                if (example.inBuildPlot(b.getLocation())) {
+                    e.setCancelled(true);
+                    return;
+                }
                 if (!(plot.inBuildPlot(b.getLocation()))) continue;
                 if ((plot.getBuild().checkBuild(plot.getMIDPOINT()))) {
                     completeBuild(t, plot);
