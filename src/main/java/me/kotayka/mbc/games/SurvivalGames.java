@@ -1415,7 +1415,7 @@ public class SurvivalGames extends Game {
     }
 
     private GUIItem[] setupGUIItems() {
-        GUIItem[] items = new GUIItem[7];
+        GUIItem[] items = new GUIItem[6];
 
         ItemStack sharpness = new ItemStack(Material.DIAMOND_SWORD);
         sharpness.addEnchantment(Enchantment.SHARPNESS, 1);
@@ -1441,13 +1441,14 @@ public class SurvivalGames extends Game {
         protection.setItemMeta(protMeta);
         items[2] = new GUIItem(protection, Enchantment.PROTECTION, 2);
 
+        /*
         ItemStack featherFalling = new ItemStack(Material.IRON_BOOTS);
         featherFalling.addEnchantment(Enchantment.FEATHER_FALLING, 1);
         ItemMeta ffMeta = featherFalling.getItemMeta();
         ffMeta.setDisplayName(ChatColor.GREEN+"Feather Falling I");
         featherFalling.setItemMeta(ffMeta);
         featherFalling.setLore(List.of("Cost: 1 XP"));
-        items[3] = new GUIItem(featherFalling, Enchantment.FEATHER_FALLING, 1);
+        items[3] = new GUIItem(featherFalling, Enchantment.FEATHER_FALLING, 1); */
 
         ItemStack power = new ItemStack(Material.BOW);
         power.addEnchantment(Enchantment.POWER, 1);
@@ -1455,7 +1456,7 @@ public class SurvivalGames extends Game {
         powerMeta.setDisplayName(ChatColor.RED+"Power I");
         power.setItemMeta(powerMeta);
         power.setLore(List.of("Cost: 3 XP"));
-        items[4] = new GUIItem(power, Enchantment.POWER, 3);
+        items[3] = new GUIItem(power, Enchantment.POWER, 3);
 
         ItemStack quickCharge = new ItemStack(Material.CROSSBOW);
         quickCharge.addEnchantment(Enchantment.QUICK_CHARGE, 1);
@@ -1463,7 +1464,7 @@ public class SurvivalGames extends Game {
         qcMeta.setDisplayName(ChatColor.BLUE+"Quick Charge I");
         quickCharge.setItemMeta(qcMeta);
         quickCharge.setLore(List.of("Cost: 1 XP"));
-        items[5] = new GUIItem(quickCharge, Enchantment.QUICK_CHARGE, 1);
+        items[4] = new GUIItem(quickCharge, Enchantment.QUICK_CHARGE, 1);
 
         ItemStack multishot = new ItemStack(Material.ARROW, 3);
         multishot.addUnsafeEnchantment(Enchantment.MULTISHOT, 1);
@@ -1471,7 +1472,7 @@ public class SurvivalGames extends Game {
         msMeta.setDisplayName(ChatColor.BLUE+"Multishot");
         multishot.setItemMeta(msMeta);
         multishot.setLore(List.of("Cost: 2 XP"));
-        items[6] = new GUIItem(multishot, Enchantment.MULTISHOT, 2);
+        items[5] = new GUIItem(multishot, Enchantment.MULTISHOT, 2);
 
         //ItemStack lunge = new ItemStack(Material.DIAMOND_SPEAR);
         //lunge.addUnsafeEnchantment(Enchantment.LUNGE, 1);
