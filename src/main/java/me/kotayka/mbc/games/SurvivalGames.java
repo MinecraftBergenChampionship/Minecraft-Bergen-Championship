@@ -3,7 +3,6 @@ package me.kotayka.mbc.games;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import me.kotayka.mbc.*;
-import me.kotayka.mbc.gameMaps.sgMaps.BCA;
 import me.kotayka.mbc.gameMaps.sgMaps.SG4;
 import me.kotayka.mbc.gameMaps.sgMaps.SurvivalGamesMap;
 
@@ -11,6 +10,7 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -24,7 +24,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -43,6 +45,10 @@ import java.io.Reader;
 import java.lang.reflect.Type;
 import java.util.*;
 
+enum DamageStage {
+    INITIAL, REDUCED_1, REDUCED_2, DEATHMATCH
+}
+
 public class SurvivalGames extends Game {
     private final SurvivalGamesMap map = new SG4();
     private WorldBorder border = null;
@@ -57,22 +63,28 @@ public class SurvivalGames extends Game {
     private int deadTeams = 0; // just to avoid sync issues w/teamsAlive.size()
     private boolean firstRound = true;
     private Map<Player, Double> playerDamage = new HashMap<>();
+    private DamageStage damageStage = DamageStage.INITIAL;
 
-    private Map<MBCTeam, Horcrux> horcruxMap = new HashMap<>();
-    private List<Horcrux> horcruxList = new ArrayList<>();
+    private Map<MBCTeam, RespawnTotem> horcruxMap = new HashMap<>();
+    private List<RespawnTotem> respawnTotemList = new ArrayList<>();
 
     // Enchantment
     private final GUIItem[] guiItems = setupGUIItems();
 
     private BossBar bossBar;
 
+    private List<Location> chestLocs = new ArrayList<>();
+    private final Material RESPAWN_TOTEM = Material.END_CRYSTAL;
+
     // SCORING
     public final int KILL_POINTS_INITIAL_18 = 13;
-    public final int KILL_POINTS_INITIAL_24 = 16;
+    public final int KILL_POINTS_INITIAL_24 = 12;
+    public final int KILL_POINTS_NORMAL = 10;
+    public final int KILL_POINTS_REDUCED = 8;
+    public final int KILL_POINTS_DEATHMATCH = 4;
     public final int KILL_POINTS_INITIAL = KILL_POINTS_INITIAL_24;
-    public int killPoints = KILL_POINTS_INITIAL;
     public final int SURVIVAL_POINTS = 1;
-    public final int HORCRUX_DESTROY_POINTS = 10;
+    public final int HORCRUX_DESTROY_POINTS = 2; // per player on team
     // Shared amongst each team: 14, 11, 10, 8, 7, 6 points for each player
     public final int[] TEAM_BONUSES_4 = {56, 44, 40, 32, 28, 24};
     public final int[] TEAM_BONUSES_3 = {42, 33, 30, 24, 21, 18};
@@ -85,7 +97,7 @@ public class SurvivalGames extends Game {
                 "⑬ There will be a short grace period.",
                 "⑬ Purchase items at the enchant table, drag and click books to enchant!\n\n" + 
                 "⑬ Additionally, watch out for the border, " + ChatColor.BOLD + " you will not be able to break glass or open doors behind the border.",
-                "⑬ Live as long as you can, and place your teams horcrux for one revive!\n\n" +
+                "⑬ Live as long as you can, and place your teams respawn totem for one revive!\n\n" +
                 "⑬ There are two rounds, so remember who killed you...",
                 ChatColor.BOLD + "Scoring: \n" + ChatColor.RESET +
                         "⑬ +10-16 points for eliminations\n" +
@@ -118,7 +130,7 @@ public class SurvivalGames extends Game {
 
     @Override
     public void loadPlayers() {
-        for (Horcrux h : horcruxList) {
+        for (RespawnTotem h : respawnTotemList) {
             h.inUse = false;
             h.placed = false;
             h.used = false;
@@ -126,6 +138,11 @@ public class SurvivalGames extends Game {
                 h.armorStand.remove();
                 h.armorStand = null;
             }
+        }
+        for (MBCTeam t : getValidTeams()) {
+            RespawnTotem h = new RespawnTotem(t);
+            horcruxMap.put(t, h);
+            respawnTotemList.add(h);
         }
         totalDamage = 0;
 
@@ -135,7 +152,7 @@ public class SurvivalGames extends Game {
 
         setPVP(false);
         deadTeams = 0;
-        killPoints = KILL_POINTS_INITIAL;
+        damageStage = DamageStage.INITIAL;
         // possibly redundant
         if (!teamsAlive.isEmpty()) {
             teamsAlive.clear();
@@ -147,16 +164,18 @@ public class SurvivalGames extends Game {
         if (!playersAlive.isEmpty()) {
             playersAlive.clear();
         }
+        regenChest();
         for (Participant p : MBC.getInstance().getPlayers()) {
             p.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
             playersAlive.add(p);
             playerDamage.put(p.getPlayer(), 0.0);
             p.getPlayer().getInventory().clear();
-            ItemStack endCrystal = new ItemStack(Material.END_CRYSTAL);
+            p.getPlayer().setMaxHealth(40);
+            ItemStack endCrystal = new ItemStack(RESPAWN_TOTEM);
 
             ItemMeta meta = endCrystal.getItemMeta();
             if (meta != null) {
-                meta.setDisplayName("Horcrux");
+                meta.setDisplayName("Respawn Totem");
                 endCrystal.setItemMeta(meta);
             }
 
@@ -165,17 +184,17 @@ public class SurvivalGames extends Game {
             p.getPlayer().setAllowFlight(false);
             p.getPlayer().setExp(0);
             p.getPlayer().setLevel(0);
-            p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 60, 10, false, false));
+            p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 100, 10, false, false));
             p.getPlayer().removePotionEffect(PotionEffectType.RESISTANCE);
             p.getPlayer().removePotionEffect(PotionEffectType.ABSORPTION);
             p.getPlayer().removePotionEffect(PotionEffectType.WEAKNESS);
+            p.getPlayer().removePotionEffect(PotionEffectType.DOLPHINS_GRACE);
             p.getPlayer().setGameMode(GameMode.ADVENTURE);
             if (map.type.equals("Elytra")) {
                 p.getInventory().setChestplate(new ItemStack(Material.ELYTRA));
             }
         }
         updatePlayersAliveScoreboard();
-        regenChest();
     }
 
     @Override
@@ -183,9 +202,9 @@ public class SurvivalGames extends Game {
         super.start();
 
         for (MBCTeam t : getValidTeams()) {
-            Horcrux h = new Horcrux(t);
+            RespawnTotem h = new RespawnTotem(t);
             horcruxMap.put(t, h);
-            horcruxList.add(h);
+            respawnTotemList.add(h);
         }
 
         for (ItemFrame i : map.getWorld().getEntitiesByClass(ItemFrame.class)) {
@@ -202,14 +221,15 @@ public class SurvivalGames extends Game {
     public void onRestart() {
         teamPlacements.clear();
         playerKills.clear();
+        totalDamage = 0;
         //crateNum = 0;
         deadTeams = 0;
-        killPoints = KILL_POINTS_INITIAL;
+        damageStage = DamageStage.INITIAL;
         if (bossBar != null) {
             bossBar.setVisible(false);
         }
 
-        for (Horcrux h : horcruxList) {
+        for (RespawnTotem h : respawnTotemList) {
             h.inUse = false;
             h.placed = false;
             h.used = false;
@@ -218,6 +238,12 @@ public class SurvivalGames extends Game {
                 h.armorStand.remove();
                 h.armorStand = null;
             }
+        }
+        respawnTotemList.clear();
+        for (MBCTeam t : getValidTeams()) {
+            RespawnTotem h = new RespawnTotem(t);
+            horcruxMap.put(t, h);
+            respawnTotemList.add(h);
         }
 
         for (Participant p : MBC.getInstance().getPlayers()) {
@@ -244,6 +270,7 @@ public class SurvivalGames extends Game {
             if (timeRemaining == 0) {
                 MBC.getInstance().sendMutedMessages();
                 Bukkit.broadcastMessage("\n" + MBC.MBC_STRING_PREFIX + "The game is starting!\n");
+                cacheChests();
                 setGameState(GameState.STARTING);
                 timeRemaining = 16;
             } else if (timeRemaining % 7 == 0) {
@@ -266,6 +293,8 @@ public class SurvivalGames extends Game {
                 for (Participant p : MBC.getInstance().getPlayers()) {
                     bossBar.addPlayer(p.getPlayer());
                     p.getPlayer().setGameMode(GameMode.SURVIVAL);
+                    p.getPlayer().setMaxHealth(40);
+                    p.getPlayer().setHealth(40);
                     p.getPlayer().removePotionEffect(PotionEffectType.WEAKNESS);
                     p.getPlayer().removePotionEffect(PotionEffectType.SATURATION);
                 }
@@ -281,11 +310,12 @@ public class SurvivalGames extends Game {
             /*
              * Event timeline:
              *  7:30: Game Starts
-             *  7:00: Grace Ends, border starts to move; kills worth 10; elytra removed for elytra maps
+             *  7:00: Grace Ends, border starts to move; kills/damage worth most; elytra removed for elytra maps
              *  6:00: 1 minute to chest refill, 1st supply crate announced
-             *  5:00: Chest Refill, 1st supply crate drops, 2nd supply crate announced; kills worth 8
+             *  5:00: Chest Refill, 1st supply crate drops, 2nd supply crate announced; kills/damage reduced
              *  4:00: 2nd supply crate drops, 3rd supply crate announced
-             *  3:00: Last supply crate lands; kills worth 5
+             *  3:00: Last supply crate lands; kill points reduced
+             *  1:00 & OT: Kills/Damage worth least
              */
             if (timeRemaining == 0) {
                 if (teamsAlive.size() > 1) {
@@ -332,7 +362,7 @@ public class SurvivalGames extends Game {
             if (timeRemaining == 420) {
                 event = SurvivalGamesEvent.CHEST_REFILL;
                 bossBar.removeAll();
-                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "MAX KILL POINTS / CHEST REFILL", BarColor.RED, BarStyle.SOLID);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "MAX DAMAGE POINTS / CHEST REFILL", BarColor.RED, BarStyle.SOLID);
                 bossBar.setVisible(true);
                 setPVP(true);
                 getLogger().log(ChatColor.DARK_RED+"Grace period is now over.");
@@ -363,10 +393,10 @@ public class SurvivalGames extends Game {
                 //crateLocation();
             } else if (timeRemaining == 300) {
                 //spawnSupplyCrate();
-                killPoints -= 4;
-                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "" + ChatColor.BOLD + "Max kill points are decreasing! (16 -> 12)");
+                damageStage = DamageStage.REDUCED_1;
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "" + ChatColor.BOLD + "Kill & damage points are decreasing!");
                 bossBar.removeAll();
-                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "KILL POINTS DECREASE", BarColor.RED, BarStyle.SOLID);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "EXTRA HEALTH / RESPAWN TOTEM AVAILABLE", BarColor.RED, BarStyle.SOLID);
                 bossBar.setVisible(true);
                 for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                     bossBar.addPlayer(p.getPlayer());
@@ -381,21 +411,58 @@ public class SurvivalGames extends Game {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                         p.playSound(p, "igm.survival_games", SoundCategory.RECORDS, 1, 1);
                 }
+            } else if (timeRemaining == 190) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_GHAST_WARN, 1, 1);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "Extra health will disappear in 10 seconds!");
             }
             else if (timeRemaining == 180) {
-                killPoints -= 4;
-                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Max kill points are decreasing! (12 -> 8)");
+                damageStage = DamageStage.REDUCED_2;
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
+                    p.setMaxHealth(20);
+                }
+                for (RespawnTotem h : respawnTotemList) {
+                    h.inUse = false;
+                    h.placed = false;
+                    h.used = false;
+
+                    if (h.armorStand != null) {
+                        h.armorStand.remove();
+                        h.armorStand = null;
+                    }
+                }
+                respawnTotemList.clear();
+                for (MBCTeam t : getValidTeams()) {
+                    RespawnTotem h = new RespawnTotem(t);
+                    horcruxMap.put(t, h);
+                    respawnTotemList.add(h);
+                }
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Kill & damage points are decreasing!");
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Respawn totems have been disabled!");
                 bossBar.removeAll();
-                bossBar.setVisible(false);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "KILL / DAMAGE POINTS REDUCED HEAVILY", BarColor.RED, BarStyle.SOLID);
+                bossBar.setVisible(true);
+                for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
+                    bossBar.addPlayer(p.getPlayer());
+                    p.getPlayer().getInventory().remove(RESPAWN_TOTEM);
+                }
             } else if (timeRemaining == 60) {
+                damageStage = DamageStage.DEATHMATCH;
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Kill & damage points have been heavily reduced!");
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.playSound(player, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
+                }
                 if (map.hasElevationBorder) {
                     Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.DARK_RED.toString() + ChatColor.BOLD + "The border is rising! Get to higher ground!");
                     for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                         p.getPlayer().sendTitle("", ChatColor.RED+"BORDER RISING!", 20, 60, 20);
                         p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_ENDER_DRAGON_GROWL, SoundCategory.BLOCKS, 1, 1);
                     }
-                    
                 }
+                bossBar.removeAll();
+                bossBar.setVisible(false);
             }
             UpdateEvent();
         } else if (getState().equals(GameState.OVERTIME)) {
@@ -427,7 +494,7 @@ public class SurvivalGames extends Game {
             }
         } else if (getState().equals(GameState.END_ROUND)) {
             if (timeRemaining == 1) {
-                for (Horcrux h : horcruxList) {
+                for (RespawnTotem h : respawnTotemList) {
                     h.inUse = false;
                     h.placed = false;
                     h.used = false;
@@ -437,8 +504,18 @@ public class SurvivalGames extends Game {
                         h.armorStand = null;
                     }
                 }
+                respawnTotemList.clear();
+                for (MBCTeam t : getValidTeams()) {
+                    RespawnTotem h = new RespawnTotem(t);
+                    horcruxMap.put(t, h);
+                    respawnTotemList.add(h);
+                }
                 for (Participant p : MBC.getInstance().getPlayers()) {
                     p.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
+                }
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.setMaxHealth(20);
+                    player.setHealth(20);
                 }
                 map.resetMap();
                 loadPlayers();
@@ -447,7 +524,7 @@ public class SurvivalGames extends Game {
             }
         } else if (getState().equals(GameState.END_GAME)) {
             if (timeRemaining == 36) {
-                for (Horcrux h : horcruxList) {
+                for (RespawnTotem h : respawnTotemList) {
                     h.inUse = false;
                     h.placed = false;
                     h.used = false;
@@ -460,11 +537,16 @@ public class SurvivalGames extends Game {
                 for (Participant p : MBC.getInstance().getPlayers()) {
                     p.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
                 }
+
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.setMaxHealth(20);
+                    player.setHealth(20);
+                }
                 map.resetMap();
             }
             for (Player p : playerKills.keySet()) {
-                        logger.log(Participant.getParticipant(p).getFormattedName() + ": " + playerKills.get(p) + " kills");
-                    }
+                logger.log(Participant.getParticipant(p).getFormattedName() + ": " + playerKills.get(p) + " kills");
+            }
             gameEndEvents();
         }
     }
@@ -490,6 +572,17 @@ public class SurvivalGames extends Game {
         }
     }
 
+    private void cacheChests() {
+        Chunk[] c = map.getWorld().getLoadedChunks();
+        for (Chunk chunk : c) {//loop through loaded chunks
+            for (int x = 0; x < chunk.getTileEntities().length; x++) {//loop through tile entities within loaded chunks
+                if (chunk.getTileEntities()[x] instanceof Chest chest) {
+                    Location l = chest.getLocation();
+                    chestLocs.add(l);
+                }
+            }
+        }
+    }
 
     /**
      * Regenerates the loot within every chest in the map.
@@ -502,6 +595,29 @@ public class SurvivalGames extends Game {
         }
 
         Random rand = new Random();
+        // if cached available
+        if (chestLocs != null && !chestLocs.isEmpty()) {
+            int count = 0;
+            for (Location l : chestLocs) {
+                Block block = map.getWorld().getBlockAt(l);
+                if (!(block.getState() instanceof Chest)) {  count++; continue;}
+                Container chest = (Chest) block.getState();
+                chest.getInventory().clear();
+                int chestItems = rand.nextInt(2) + 5;
+                for (int b = 0; b < chestItems; b++) {
+                    // Now choose a random item w/weight
+                    int idx = 0;
+                    for (double r = Math.random() * totalWeight; idx < items.size() - 1; ++idx) {
+                        r -= items.get(idx).getWeight();
+                        if (r <= 0.0) break;
+                    }
+
+                    chest.getInventory().setItem(rand.nextInt(27), items.get(idx).getItem());
+                }
+            }
+            return;
+        }
+
         Chunk[] c = map.getWorld().getLoadedChunks();
         for (Chunk chunk : c) {//loop through loaded chunks
             for (int x = 0; x < chunk.getTileEntities().length; x++) {//loop through tile entities within loaded chunks
@@ -524,11 +640,25 @@ public class SurvivalGames extends Game {
     }
 
     @EventHandler
+    public void onPlace(BlockPlaceEvent event) {
+        if (!event.getBlock().getLocation().getWorld().equals(map.getWorld())) return;
+        event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        if (e.getMainHandItem().getType() == RESPAWN_TOTEM || e.getOffHandItem().getType() == RESPAWN_TOTEM) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
     public void fallDamage(EntityDamageEvent e) {
         // cancel fall damage during grace period
         if (e.getEntity() instanceof Player) {
             if (getState().equals(GameState.ACTIVE) && timeRemaining >= 420 && timeRemaining <= 450) {
                 if (e.getCause().equals(DamageCause.FALL)) {
+                    e.setCancelled(true);
                     return;
                 }
             }
@@ -605,15 +735,15 @@ public class SurvivalGames extends Game {
                 }
             }
             p.addCurrentScore(points);
-            logger.log(String.format("%s dealt %.2f%% of the total damage and earned %d points!", p.getPlayerName(),percentage,points));
-            p.getPlayer().sendMessage(String.format("%sYou dealt %.2f%% of the total damage!%s", ChatColor.GREEN, percentage, MBC.scoreFormatter(points)));
+            logger.log(String.format("%s dealt %.2f%% of the total weighted damage and earned %d points!", p.getPlayerName(),percentage,points));
+            p.getPlayer().sendMessage(String.format("%sYou dealt %.2f%% of the total weighted damage!%s", ChatColor.GREEN, percentage, MBC.scoreFormatter(points)));
         }
     }
 
     private void removeEndCrystal(Player player) {
         // Remove one end crystal from the player's inventory
         for (ItemStack item : player.getInventory().getContents()) {
-            if (item != null && item.getType() == Material.END_CRYSTAL) {
+            if (item != null && item.getType() == RESPAWN_TOTEM) {
                 item.setAmount(item.getAmount() - 1);
                 if (item.getAmount() <= 0) {
                     player.getInventory().remove(item);
@@ -650,6 +780,7 @@ public class SurvivalGames extends Game {
         if (e.getClickedBlock() != null && e.getClickedBlock().getType().equals(Material.ENCHANTING_TABLE)) {
             e.setCancelled(true);
             setupGUI(e.getPlayer());
+            return;
         }
 
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getHand() == EquipmentSlot.HAND) {
@@ -659,25 +790,25 @@ public class SurvivalGames extends Game {
 
             if (block != null && e.getBlockFace() == org.bukkit.block.BlockFace.UP) {
                 ItemStack item = e.getItem();
-                if (item != null && item.getType() == Material.END_CRYSTAL && getState().equals(GameState.ACTIVE)) {
+                if (item != null && item.getType() == RESPAWN_TOTEM && getState().equals(GameState.ACTIVE)) {
                     for (Participant participant : MBC.getInstance().players) {
                         if (participant.getTeam().equals(person.getTeam())) {
                             removeEndCrystal(participant.getPlayer());
                         }
                     }
 
-                    Horcrux horcrux = horcruxMap.get(person.getTeam());
+                    RespawnTotem respawnTotem = horcruxMap.get(person.getTeam());
 
                     e.setCancelled(true);
 
-                    if (horcrux.placed) {
+                    if (respawnTotem.placed) {
                         return;
                     }
 
                     Location loc = block.getLocation().clone().add(new Vector(0.5, 1, 0.5));
 
-                    horcrux.spawn(loc);
-                    horcrux.placed = true;
+                    respawnTotem.spawn(loc);
+                    respawnTotem.placed = true;
                 }
             }
         }
@@ -697,30 +828,33 @@ public class SurvivalGames extends Game {
     }
 
     public void HandleInteractHorcrux(Player p, ArmorStand a) {
-        Horcrux horcrux = Horcrux.getHorcrux(horcruxList, a);
+        RespawnTotem respawnTotem = RespawnTotem.getHorcrux(respawnTotemList, a);
         Participant participant = Participant.getParticipant(p);
 
-        if (participant.getTeam().equals(horcrux.team)) {
-            p.sendMessage(ChatColor.RED+"You cannot break your own Horcrux!");
+        if (participant.getTeam().equals(respawnTotem.team)) {
+            p.sendMessage(ChatColor.RED+"You cannot break your own Respawn Totem!");
         }
-        else if (horcrux.inUse) {
-            p.sendMessage(ChatColor.RED+"This Horcrux is currently in use.");
+        else if (respawnTotem.inUse) {
+            p.sendMessage(ChatColor.RED+"This Respawn Totem is currently in use.");
         }
         else {
-            MBC.spawnFirework(a.getLocation().clone().add(0.5, 2, 0.5), horcrux.team.getColor());
+            MBC.spawnFirework(a.getLocation().clone().add(0.5, 2, 0.5), respawnTotem.team.getColor());
 
-            p.sendMessage("You broke " + horcrux.team.getTeamName() + "'s horcrux!" + MBC.scoreFormatter(HORCRUX_DESTROY_POINTS));
-            participant.addCurrentScore(HORCRUX_DESTROY_POINTS);
+            for (Participant part : participant.getTeam().getPlayers()) {
+                p.sendMessage("Your team broke " + respawnTotem.team.getTeamName() + "'s Respawn Totem!" + MBC.scoreFormatter(HORCRUX_DESTROY_POINTS));
+                part.addCurrentScore(HORCRUX_DESTROY_POINTS);
+            }
 
-            logger.log(horcrux.team.getTeamName() + "'s Horcrux was destroyed by " + participant.getPlayerName());
+            logger.log(respawnTotem.team.getTeamName() + "'s Respawn Totem was destroyed by " + participant.getPlayerName());
             for (Participant par : MBC.getInstance().players) {
-                if (par.getTeam().equals(horcrux.team)) {
-                    par.getPlayer().sendMessage(ChatColor.RED+"Your Horcrux has been destroyed by " + participant.getFormattedName() + "!");
+                if (par.getTeam().equals(respawnTotem.team)) {
+                    par.getPlayer().sendMessage(ChatColor.RED+"Your Respawn Totem has been destroyed by " + participant.getFormattedName() + "!");
                 }
             }
 
-            horcrux.used = true;
+            respawnTotem.used = true;
             a.remove();
+            respawnTotem.armorStand = null;
         }
     }
 
@@ -747,13 +881,11 @@ public class SurvivalGames extends Game {
                 return;
             }
             ItemStack i = damager.getInventory().getItemInMainHand();
-            if (i != null && i.getType().name().contains("AXE")) {
-                double newDamage = e.getDamage() *0.75;
-                e.setDamage(newDamage);
-            }
+            double newDamage = e.getDamage() * 0.9;
+            e.setDamage(newDamage);
             double previous = playerDamage.get(damager);
             Player damaged = (Player) e.getEntity();
-            double damage = Math.min(e.getDamage(), damaged.getHealth());
+            double damage = Math.min(e.getDamage(), damaged.getHealth()) * damageModifier();
             playerDamage.put((Player) e.getDamager(), previous + damage);
             totalDamage += damage;
             return;
@@ -766,9 +898,23 @@ public class SurvivalGames extends Game {
                 return;
             }
             Player damaged = (Player) e.getEntity();
-            double damage = Math.min(e.getDamage(), damaged.getHealth());
+            double damage = Math.min(e.getDamage(), damaged.getHealth()) * damageModifier();
             totalDamage += damage;
             playerDamage.compute((Player) shooter, (k, previous) -> previous + damage);
+        }
+    }
+
+    private double damageModifier() {
+        switch (damageStage) {
+            case INITIAL -> {
+                return 2.0;
+            }
+            case REDUCED_1, REDUCED_2 -> {
+                return 1.0;
+            }
+            default -> {
+                return 0.5;
+            }
         }
     }
 
@@ -778,36 +924,31 @@ public class SurvivalGames extends Game {
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
         Player victim = e.getPlayer();
-        Horcrux horcrux = horcruxMap.get(Participant.getParticipant(victim).getTeam());
+        RespawnTotem respawnTotem = horcruxMap.get(Participant.getParticipant(victim).getTeam());
         Participant killer = Participant.getParticipant(victim.getKiller());
 
-        // remove the horcruxes
+        // remove respawn totems from victim's inventory
         for (ItemStack i : victim.getInventory()) {
-            if (i != null && i.getType().toString().endsWith("CRYSTAL")) {
+            if (i != null && i.getType() == Material.END_CRYSTAL) {
                 victim.getInventory().remove(i);
             }
         }
 
         if (killer != null) {
+            int kills = playerKills.getOrDefault(victim.getKiller(), 0);
+            int killPoints = getKillPoints(kills);
             killer.addCurrentScore(killPoints);
-            if (playerKills.get(victim.getKiller()) == null) {
-                playerKills.put(victim.getKiller(), 1);
-                createLine(2, ChatColor.YELLOW+""+ChatColor.BOLD+"Your Kills: "+ChatColor.RESET+"1", killer);
-            } else {
-                int kills = playerKills.get(victim.getKiller());
-                kills++;
-                playerKills.put(e.getPlayer().getKiller(), kills);
-                createLine(2, ChatColor.YELLOW+""+ChatColor.BOLD+"Your kills: "+ChatColor.RESET+kills, killer);
-            }
-            deathEffectsWithHealthSG(e, horcrux, e.getPlayer().getLastDamageCause().getCause());
+            kills++;
+            playerKills.put(e.getPlayer().getKiller(), kills);
+            createLine(2, ChatColor.YELLOW+""+ChatColor.BOLD+"Your kills: "+ChatColor.RESET+kills, killer);
+            deathEffectsWithHealthSG(e, respawnTotem, e.getPlayer().getLastDamageCause().getCause(), killPoints);
             killer.getPlayer().playSound(killer.getPlayer(), "sfx.kill_coins", SoundCategory.BLOCKS, 0.5f, 1);
-    
         } else {
             Participant p = Participant.getParticipant(victim);
             if (p == null) return;
             MBC.spawnFirework(p);
             e.setDeathMessage(e.getDeathMessage().replace(e.getPlayer().getName(), p.getFormattedName()));
-            if (horcrux.used || !horcrux.placed) {
+            if (respawnTotem.used || !respawnTotem.placed) {
                 updatePlayersAlive(p);
             }
         }
@@ -827,7 +968,7 @@ public class SurvivalGames extends Game {
         
         Participant victimParticipant = Participant.getParticipant(victim);
 
-        if (horcrux.used || !horcrux.placed) {
+        if (respawnTotem.used || !respawnTotem.placed) {
             int count = 0;
             for (Participant p : victimParticipant.getTeam().teamPlayers) {
                 if (p.getPlayer().getGameMode().equals(GameMode.SPECTATOR)) {
@@ -855,7 +996,7 @@ public class SurvivalGames extends Game {
             }
         }
 
-        if (!horcrux.used && horcrux.placed) {
+        if (!respawnTotem.used && respawnTotem.placed) {
             Bukkit.broadcastMessage(victimParticipant.getFormattedName()+ChatColor.BOLD+" is being respawned by their team's " + ChatColor.GOLD + "horcrux!");
 
             ItemStack playerHead = new ItemStack(Material.PLAYER_HEAD);
@@ -866,23 +1007,23 @@ public class SurvivalGames extends Game {
             }
 
             // Set the player head on the ArmorStand
-            horcrux.armorStand.setHelmet(playerHead);
-            horcrux.inUse = true;
+            respawnTotem.armorStand.setHelmet(playerHead);
+            respawnTotem.inUse = true;
 
             Bukkit.getScheduler().runTaskLater(MBC.getInstance().plugin, new Runnable() {
                 @Override
                 public void run() {
                     victim.getInventory().clear();
-                    victim.teleport(horcrux.location);
+                    victim.teleport(respawnTotem.location);
                     victim.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 3, false, false));
                     victim.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS,100, 255, false, true));
                     victim.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION,100, 3, false, false));
                     victim.setInvulnerable(true);
                     victim.setGameMode(GameMode.SURVIVAL);
-                    map.getWorld().spawnParticle(Particle.EXPLOSION, horcrux.location, 10);
-                    map.getWorld().playSound(horcrux.location, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 1, 1);
+                    map.getWorld().spawnParticle(Particle.EXPLOSION, respawnTotem.location, 10);
+                    map.getWorld().playSound(respawnTotem.location, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 1, 1);
                     victim.sendMessage(MBC.MBC_STRING_PREFIX + "You have been respawned and are invulnerable! Run!");
-                    horcrux.armorStand.remove();
+                    respawnTotem.armorStand.remove();
 
                     // not sure if this is good practice or not.
                     Bukkit.getScheduler().runTaskLater(MBC.getInstance().plugin, new Runnable() {
@@ -896,10 +1037,44 @@ public class SurvivalGames extends Game {
             }, 100L);
         }
 
-        horcrux.used = true;
+        respawnTotem.used = true;
     }
 
-    public void deathEffectsWithHealthSG(PlayerDeathEvent e, Horcrux horcrux, EntityDamageEvent.DamageCause damageCause) {
+    public int getKillPoints(int kills) {
+        switch (damageStage) {
+            case INITIAL -> {
+                if (kills > 2) {
+                    return 10;
+                } else if (kills > 1) {
+                    return 11;
+                }
+                return 12;
+            }
+            case REDUCED_1 -> {
+                if (kills > 1) {
+                    return 9;
+                }
+                return 10;
+            }
+            case REDUCED_2 -> {
+                if (kills >= 8) {
+                    return 6;
+                } else if (kills >= 3) {
+                    return 7;
+                }
+                return 8;
+            }
+            // deathmatch
+            default -> {
+                if (kills >= 5) {
+                    return 3;
+                }
+                return 4;
+            }
+        }
+    }
+
+    public void deathEffectsWithHealthSG(PlayerDeathEvent e, RespawnTotem respawnTotem, EntityDamageEvent.DamageCause damageCause, int killPoints) {
         Participant victim = Participant.getParticipant(e.getPlayer());
         Participant killer = Participant.getParticipant(e.getPlayer().getKiller());
         String deathMessage = e.getDeathMessage();
@@ -930,25 +1105,32 @@ public class SurvivalGames extends Game {
 
         e.setDeathMessage(deathMessage);
 
-        if (horcrux.used || !horcrux.placed) {
+        if (respawnTotem.used || !respawnTotem.placed) {
             updatePlayersAlive(victim);
         }
     }
 
     private void decrementBossBar() {
-        if (timeRemaining <= 180) return;
+        if (getState() != GameState.ACTIVE) return;
+        if (damageStage == DamageStage.DEATHMATCH) return;
 
         if (timeRemaining > 420) {
             bossBar.setProgress((timeRemaining - 420) / 30.0); // grace period time
             return;
         }
 
-        if (timeRemaining > 300) {
-            bossBar.setProgress((timeRemaining - 300) / 120.0); // kills worth 10 points time
+        if (damageStage == DamageStage.INITIAL) { // > 300
+            bossBar.setProgress((timeRemaining - 300) / 120.0);
             return;
         }
 
-        bossBar.setProgress((timeRemaining - 180) / 120.0);  // kills worth 8 points time
+        if (damageStage == DamageStage.REDUCED_1) { // > 180
+            bossBar.setProgress((timeRemaining - 180) / 120.0);
+        }
+
+        if (damageStage == DamageStage.REDUCED_2) {
+            bossBar.setProgress((timeRemaining - 60) / 120.0);
+        }
     }
 
     /**
@@ -961,7 +1143,8 @@ public class SurvivalGames extends Game {
 
         // this solution might be temporary, not sure if other maps or other blocks are necessary to add.
         String brokenBlock = e.getBlock().getType().toString();
-        if (brokenBlock.contains("GLASS") || e.getBlock().getType().equals(Material.TALL_GRASS) || e.getBlock().getType().equals(Material.FIRE)) {
+        if (brokenBlock.contains("GLASS") || e.getBlock().getType().equals(Material.TALL_GRASS) || e.getBlock().getType().equals(Material.FIRE) || e.getBlock().getType().equals(Material.SHORT_GRASS) ||
+            brokenBlock.endsWith("LEAVES")) {
             map.brokenBlocks.put(e.getBlock().getLocation(), e.getBlock().getType());
             return;
         }
@@ -1044,13 +1227,31 @@ public class SurvivalGames extends Game {
     // we may have to restart if someone's internet completely gives out
     @EventHandler
     public void onReconnect(PlayerJoinEvent e) {
-        Participant p = Participant.getParticipant(e.getPlayer());
+        Player player = e.getPlayer();
+        Participant p = Participant.getParticipant(player);
         if (p == null) {
-            e.getPlayer().teleport(map.Center());
+            player.teleport(map.Center());
             return;
         }
-        if (e.getPlayer().getGameMode().equals(GameMode.SURVIVAL)) {
-            e.getPlayer().setGameMode(GameMode.SPECTATOR);
+
+        if (getState() == GameState.ACTIVE) {
+            switch (damageStage) {
+                case INITIAL, REDUCED_1 -> {
+                    player.setMaxHealth(40);
+                    player.setHealth(40);
+                }
+                default -> {
+                    player.setMaxHealth(20);
+                    player.setHealth(20);
+                }
+            }
+        } else {
+            player.setMaxHealth(20);
+            player.setHealth(20);
+        }
+
+        if (player.getGameMode().equals(GameMode.SURVIVAL)) {
+            player.setGameMode(GameMode.SPECTATOR);
         }
     }
 
@@ -1059,17 +1260,34 @@ public class SurvivalGames extends Game {
         if (!e.getPlayer().getLocation().getWorld().equals(map.getWorld())) return;
         Material i = e.getItemDrop().getItemStack().getType();
         if (i == Material.ELYTRA) e.setCancelled(true);
+        if (i == Material.END_CRYSTAL) e.setCancelled(true);
         else return;
    }
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        // prevent moving Respawn totems
+        if (e.getView().getType() != InventoryType.CRAFTING && e.getCurrentItem() != null && e.getCurrentItem().getType() == RESPAWN_TOTEM) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // prevent hotkey manipulation
+        if (e.getClick() == ClickType.NUMBER_KEY) {
+            int slot = e.getHotbarButton();
+            ItemStack item = p.getInventory().getItem(slot);
+            if (item != null && item.getType() == RESPAWN_TOTEM) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+
         if (e.getView().getTitle().equals("Enchanting")) {
             // handle custom enchants;
             handleEnchantGUI(e);
             return;
         }
-        Player p = (Player) e.getWhoClicked();
         ItemStack book = e.getCursor();
         if (book.getType() != Material.ENCHANTED_BOOK) return;
         ItemStack tool = e.getCurrentItem();
@@ -1197,7 +1415,7 @@ public class SurvivalGames extends Game {
     }
 
     private GUIItem[] setupGUIItems() {
-        GUIItem[] items = new GUIItem[7];
+        GUIItem[] items = new GUIItem[6];
 
         ItemStack sharpness = new ItemStack(Material.DIAMOND_SWORD);
         sharpness.addEnchantment(Enchantment.SHARPNESS, 1);
@@ -1223,13 +1441,14 @@ public class SurvivalGames extends Game {
         protection.setItemMeta(protMeta);
         items[2] = new GUIItem(protection, Enchantment.PROTECTION, 2);
 
+        /*
         ItemStack featherFalling = new ItemStack(Material.IRON_BOOTS);
         featherFalling.addEnchantment(Enchantment.FEATHER_FALLING, 1);
         ItemMeta ffMeta = featherFalling.getItemMeta();
         ffMeta.setDisplayName(ChatColor.GREEN+"Feather Falling I");
         featherFalling.setItemMeta(ffMeta);
         featherFalling.setLore(List.of("Cost: 1 XP"));
-        items[3] = new GUIItem(featherFalling, Enchantment.FEATHER_FALLING, 1);
+        items[3] = new GUIItem(featherFalling, Enchantment.FEATHER_FALLING, 1); */
 
         ItemStack power = new ItemStack(Material.BOW);
         power.addEnchantment(Enchantment.POWER, 1);
@@ -1237,7 +1456,7 @@ public class SurvivalGames extends Game {
         powerMeta.setDisplayName(ChatColor.RED+"Power I");
         power.setItemMeta(powerMeta);
         power.setLore(List.of("Cost: 3 XP"));
-        items[4] = new GUIItem(power, Enchantment.POWER, 3);
+        items[3] = new GUIItem(power, Enchantment.POWER, 3);
 
         ItemStack quickCharge = new ItemStack(Material.CROSSBOW);
         quickCharge.addEnchantment(Enchantment.QUICK_CHARGE, 1);
@@ -1245,7 +1464,7 @@ public class SurvivalGames extends Game {
         qcMeta.setDisplayName(ChatColor.BLUE+"Quick Charge I");
         quickCharge.setItemMeta(qcMeta);
         quickCharge.setLore(List.of("Cost: 1 XP"));
-        items[5] = new GUIItem(quickCharge, Enchantment.QUICK_CHARGE, 1);
+        items[4] = new GUIItem(quickCharge, Enchantment.QUICK_CHARGE, 1);
 
         ItemStack multishot = new ItemStack(Material.ARROW, 3);
         multishot.addUnsafeEnchantment(Enchantment.MULTISHOT, 1);
@@ -1253,7 +1472,7 @@ public class SurvivalGames extends Game {
         msMeta.setDisplayName(ChatColor.BLUE+"Multishot");
         multishot.setItemMeta(msMeta);
         multishot.setLore(List.of("Cost: 2 XP"));
-        items[6] = new GUIItem(multishot, Enchantment.MULTISHOT, 2);
+        items[5] = new GUIItem(multishot, Enchantment.MULTISHOT, 2);
 
         //ItemStack lunge = new ItemStack(Material.DIAMOND_SPEAR);
         //lunge.addUnsafeEnchantment(Enchantment.LUNGE, 1);
@@ -1267,7 +1486,7 @@ public class SurvivalGames extends Game {
     }
 
     private void checkHorcruxes() {
-        for (Horcrux h : horcruxList) {
+        for (RespawnTotem h : respawnTotemList) {
             if (border == null) {
                 border = map.getWorld().getWorldBorder();
             }
@@ -1284,9 +1503,10 @@ public class SurvivalGames extends Game {
                     h.placed = true;
                     h.used = true;
                     h.armorStand.remove();
-                    logger.log(h.team.getTeamName() + "'s Horcrux was destroyed by the border!");
+                    h.armorStand = null;
+                    logger.log(h.team.getTeamName() + "'s Respawn Totem was destroyed by the border!");
                     for (Participant p : h.team.getPlayers()) {
-                        p.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Your Horcrux was destroyed by the border!");
+                        p.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Your Respawn Totem was destroyed by the border!");
                     }
                     return;
                 }
@@ -1298,9 +1518,10 @@ public class SurvivalGames extends Game {
                 h.placed = true;
                 h.used = true;
                 h.armorStand.remove();
-                logger.log(h.team.getTeamName() + "'s Horcrux was destroyed by the border!");
+                h.armorStand = null;
+                logger.log(h.team.getTeamName() + "'s Respawn Totem was destroyed by the border!");
                 for (Participant p : h.team.getPlayers()) {
-                    p.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Your Horcrux was destroyed by the border!");
+                    p.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Your Respawn Totem was destroyed by the border!");
                 }
             }
         }
@@ -1382,7 +1603,7 @@ class GUIItem {
     }
 }
 
-class Horcrux {
+class RespawnTotem {
     public boolean placed = false;
     public Location location;
     public ArmorStand armorStand;
@@ -1392,7 +1613,13 @@ class Horcrux {
 
     public MBCTeam team;
 
-    public Horcrux(MBCTeam t) {
+    public RespawnTotem(MBCTeam t, Location location, ArmorStand armorStand) {
+        this.team = t;
+        this.location = location;
+        this.armorStand = armorStand;
+    }
+
+    public RespawnTotem(MBCTeam t) {
         team = t;
     }
 
@@ -1414,8 +1641,8 @@ class Horcrux {
         armorStand.setItem(EquipmentSlot.FEET, leatherBoots);
     }
 
-    public static Horcrux getHorcrux(List<Horcrux> horcruxList, ArmorStand a) {
-        for (Horcrux h : horcruxList) {
+    public static RespawnTotem getHorcrux(List<RespawnTotem> respawnTotemList, ArmorStand a) {
+        for (RespawnTotem h : respawnTotemList) {
             if (h.armorStand != null && h.armorStand.equals(a)) {
                 return h;
             }
