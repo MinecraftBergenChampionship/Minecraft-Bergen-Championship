@@ -44,15 +44,15 @@ public final class PowerupHandler {
     private static final List<AceRacePowerup> TOP_SIXTH = Arrays.asList(AceRacePowerup.BANANA_PEEL, AceRacePowerup.TNT, AceRacePowerup.MEATBALL);
     private static final List<AceRacePowerup> TOP_THIRD = Arrays.asList(AceRacePowerup.BANANA_PEEL, AceRacePowerup.LEAP, AceRacePowerup.TNT, AceRacePowerup.MEATBALL);
     private static final List<AceRacePowerup> TOP_HALF = Arrays.asList(AceRacePowerup.LEAP, AceRacePowerup.TNT, AceRacePowerup.MEATBALL, AceRacePowerup.SUGAR_HIGH);
-    private static final List<AceRacePowerup> BOTTOM_HALF = Arrays.asList(AceRacePowerup.LEAP, AceRacePowerup.STAR, AceRacePowerup.ROCKET_LAUNCHER, AceRacePowerup.SUGAR_HIGH);
-    private static final List<AceRacePowerup> BOTTOM_SIXTH = Arrays.asList(AceRacePowerup.TELEPORTER, AceRacePowerup.STAR, AceRacePowerup.SUGAR_HIGH, AceRacePowerup.ROCKET_LAUNCHER);
+    private static final List<AceRacePowerup> BOTTOM_HALF = Arrays.asList(AceRacePowerup.LEAP, AceRacePowerup.STAR, AceRacePowerup.SUGAR_HIGH);
+    private static final List<AceRacePowerup> BOTTOM_SIXTH = Arrays.asList(AceRacePowerup.TELEPORTER, AceRacePowerup.STAR, AceRacePowerup.SUGAR_HIGH);
 
     private static final List<AceRacePowerup> SPINNING_POWERUPS = Arrays.asList(
             AceRacePowerup.BANANA_PEEL,
             AceRacePowerup.SUGAR_HIGH,
             AceRacePowerup.MEATBALL,
             AceRacePowerup.LEAP,
-            AceRacePowerup.ROCKET_LAUNCHER,
+            // AceRacePowerup.ROCKET_LAUNCHER,
             AceRacePowerup.TNT,
             AceRacePowerup.TELEPORTER,
             AceRacePowerup.STAR
@@ -64,7 +64,7 @@ public final class PowerupHandler {
     //private static final List<AceRacePowerup> FIRST_CHECKPOINT_POWERUPS = Arrays.asList(AceRacePowerup.GOLDEN_LUNGE);
     private static final List<AceRacePowerup> PRACTICE_POWERUPS = Arrays.asList(
             AceRacePowerup.BANANA_PEEL, AceRacePowerup.LEAP, AceRacePowerup.TNT, AceRacePowerup.STAR,
-            AceRacePowerup.MEATBALL, AceRacePowerup.SUGAR_HIGH, AceRacePowerup.TELEPORTER, AceRacePowerup.ROCKET_LAUNCHER
+            AceRacePowerup.MEATBALL, AceRacePowerup.SUGAR_HIGH, AceRacePowerup.TELEPORTER
     );
 
     // Cutoffs for each powerup level
@@ -92,7 +92,7 @@ public final class PowerupHandler {
             Map.entry(SUGAR_HIGH, AceRacePowerup.SUGAR_HIGH),
             Map.entry(MEATBALL, AceRacePowerup.MEATBALL),
             Map.entry(LEAP, AceRacePowerup.LEAP),
-            Map.entry(ROCKET_LAUNCHER, AceRacePowerup.ROCKET_LAUNCHER),
+            // Map.entry(ROCKET_LAUNCHER, AceRacePowerup.ROCKET_LAUNCHER),
             Map.entry(TNT, AceRacePowerup.TNT),
             Map.entry(TELEPORTER, AceRacePowerup.TELEPORTER),
             Map.entry(FIREBALL, AceRacePowerup.FIREBALL),
@@ -226,45 +226,45 @@ public final class PowerupHandler {
                 consumeOneFromMainHand(player.getPlayer(), playerInventory, tutorial);
                 throwTNT(player.getParticipant());
                 break;
-            case ROCKET_LAUNCHER:
-                if (!lookingAtBlock) {
-                    player.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Look down and behind to propel forward!");
-                    return;
-                }
+            // case ROCKET_LAUNCHER:
+            //     if (!lookingAtBlock) {
+            //         player.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Look down and behind to propel forward!");
+            //         return;
+            //     }
 
-                ItemStack item = playerInventory.getItemInMainHand();
-                ItemMeta meta = item.getItemMeta();
+            //     ItemStack item = playerInventory.getItemInMainHand();
+            //     ItemMeta meta = item.getItemMeta();
 
-                if (meta instanceof org.bukkit.inventory.meta.Damageable damageable) {
-                    int max = item.getType().getMaxDurability();
-                    int step = max / 4;
+            //     if (meta instanceof org.bukkit.inventory.meta.Damageable damageable) {
+            //         int max = item.getType().getMaxDurability();
+            //         int step = max / 4;
 
-                    int newDamage = damageable.getDamage() + step;
+            //         int newDamage = damageable.getDamage() + step;
 
-                    if (newDamage >= max) {
-                        if (tutorial) {
-                            ItemStack practicePowerup = new ItemStack(Material.PURPLE_DYE);
-                            ItemMeta purpleMeta = practicePowerup.getItemMeta();
-                            purpleMeta.setDisplayName(ChatColor.BOLD + "" + ChatColor.DARK_PURPLE + "Practice Powerup");
-                            practicePowerup.setItemMeta(purpleMeta);
+            //         if (newDamage >= max) {
+            //             if (tutorial) {
+            //                 ItemStack practicePowerup = new ItemStack(Material.PURPLE_DYE);
+            //                 ItemMeta purpleMeta = practicePowerup.getItemMeta();
+            //                 purpleMeta.setDisplayName(ChatColor.BOLD + "" + ChatColor.DARK_PURPLE + "Practice Powerup");
+            //                 practicePowerup.setItemMeta(purpleMeta);
 
-                            playerInventory.setItemInMainHand(null);
-                            Bukkit.getScheduler().scheduleSyncDelayedTask(MBC.getInstance().getPlugin(), () -> {
-                                playerInventory.addItem(practicePowerup);
-                            }, 20L);
-                        } else {
-                            playerInventory.setItemInMainHand(null);
-                            playersWithPowerup.remove(player.getPlayer());
-                        }
-                    } else {
-                        damageable.setDamage(newDamage);
-                        item.setItemMeta((ItemMeta) damageable);
-                        playerInventory.setItemInMainHand(item);
-                    }
-                }
+            //                 playerInventory.setItemInMainHand(null);
+            //                 Bukkit.getScheduler().scheduleSyncDelayedTask(MBC.getInstance().getPlugin(), () -> {
+            //                     playerInventory.addItem(practicePowerup);
+            //                 }, 20L);
+            //             } else {
+            //                 playerInventory.setItemInMainHand(null);
+            //                 playersWithPowerup.remove(player.getPlayer());
+            //             }
+            //         } else {
+            //             damageable.setDamage(newDamage);
+            //             item.setItemMeta((ItemMeta) damageable);
+            //             playerInventory.setItemInMainHand(item);
+            //         }
+            //     }
 
-                useRocketLauncher(player.getPlayer());
-                break;
+            //     useRocketLauncher(player.getPlayer());
+            //     break;
             case TELEPORTER:
                 consumeOneFromMainHand(player.getPlayer(), playerInventory, tutorial);
                 useTeleporter(player);
@@ -694,11 +694,11 @@ public final class PowerupHandler {
         tnt.setItemMeta(meta);
 
         // rocket
-        ItemStack rocket = new ItemStack(ROCKET_LAUNCHER, 1);
-        meta = rocket.getItemMeta();
-        displayName = Component.text("Rocket Launcher").color(NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD);
-        meta.displayName(displayName);
-        rocket.setItemMeta(meta);
+        // ItemStack rocket = new ItemStack(ROCKET_LAUNCHER, 1);
+        // meta = rocket.getItemMeta();
+        // displayName = Component.text("Rocket Launcher").color(NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD);
+        // meta.displayName(displayName);
+        // rocket.setItemMeta(meta);
 
         // star
         ItemStack star = new ItemStack(STAR, 1);
@@ -745,7 +745,7 @@ public final class PowerupHandler {
                 Map.entry(AceRacePowerup.MEATBALL, meatball),
                 Map.entry(AceRacePowerup.LEAP, leap),
                 Map.entry(AceRacePowerup.TNT, tnt),
-                Map.entry(AceRacePowerup.ROCKET_LAUNCHER, rocket),
+                // Map.entry(AceRacePowerup.ROCKET_LAUNCHER, rocket),
                 Map.entry(AceRacePowerup.TELEPORTER, teleporter),
                 Map.entry(AceRacePowerup.STAR, star)
                 //Map.entry(AceRacePowerup.LUNGE, lunge),

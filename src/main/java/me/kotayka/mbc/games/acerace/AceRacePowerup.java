@@ -8,7 +8,7 @@ public enum AceRacePowerup {
     LEAP,
     FIREBALL,
     TNT,
-    ROCKET_LAUNCHER,
+    // ROCKET_LAUNCHER,
     TELEPORTER,
     STAR,
     LUNGE,

@@ -215,7 +215,7 @@ public class AceRace extends Game {
             }
         };
 
-        minecartSpawnTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 3L);
+//        minecartSpawnTask.runTaskTimer(MBC.getInstance().getPlugin(), 0L, 3L);
     }
 
     @EventHandler
@@ -584,7 +584,7 @@ public class AceRace extends Game {
     public int placementListChange(int newPlace, AceRacePlayer p) {
         int oldPlace = currentPlacements.indexOf(p);
         if (oldPlace == -1) {
-            currentPlacements.set(newPlace-1, p); 
+            currentPlacements.add(p);
             // if this is the first checkpoint that AceRacePlayer is passing, then the spot they get is the first time anyone is getting that spot. Thus they just get it.
             return 0;
         } 
@@ -603,7 +603,7 @@ public class AceRace extends Game {
         }
         else {
             // i dont think this will ever happen but if it does i have a failsafe
-            Bukkit.broadcastMessage("this isn't supposed to happen i think");
+//            Bukkit.broadcastMessage("this isn't supposed to happen i think");
             return -1;
         }
     }
