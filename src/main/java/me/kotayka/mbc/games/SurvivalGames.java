@@ -10,6 +10,7 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -18,6 +19,7 @@ import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -92,7 +94,7 @@ public class SurvivalGames extends Game {
                 "⑬ There will be a short grace period.",
                 "⑬ Purchase items at the enchant table, drag and click books to enchant!\n\n" + 
                 "⑬ Additionally, watch out for the border, " + ChatColor.BOLD + " you will not be able to break glass or open doors behind the border.",
-                "⑬ Live as long as you can, and place your teams horcrux for one revive!\n\n" +
+                "⑬ Live as long as you can, and place your teams respawn totem for one revive!\n\n" +
                 "⑬ There are two rounds, so remember who killed you...",
                 ChatColor.BOLD + "Scoring: \n" + ChatColor.RESET +
                         "⑬ +10-16 points for eliminations\n" +
@@ -159,6 +161,7 @@ public class SurvivalGames extends Game {
         if (!playersAlive.isEmpty()) {
             playersAlive.clear();
         }
+        regenChest();
         for (Participant p : MBC.getInstance().getPlayers()) {
             p.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
             playersAlive.add(p);
@@ -178,17 +181,17 @@ public class SurvivalGames extends Game {
             p.getPlayer().setAllowFlight(false);
             p.getPlayer().setExp(0);
             p.getPlayer().setLevel(0);
-            p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 60, 10, false, false));
+            p.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 100, 10, false, false));
             p.getPlayer().removePotionEffect(PotionEffectType.RESISTANCE);
             p.getPlayer().removePotionEffect(PotionEffectType.ABSORPTION);
             p.getPlayer().removePotionEffect(PotionEffectType.WEAKNESS);
+            p.getPlayer().removePotionEffect(PotionEffectType.DOLPHINS_GRACE);
             p.getPlayer().setGameMode(GameMode.ADVENTURE);
             if (map.type.equals("Elytra")) {
                 p.getInventory().setChestplate(new ItemStack(Material.ELYTRA));
             }
         }
         updatePlayersAliveScoreboard();
-        regenChest();
     }
 
     @Override
@@ -390,7 +393,7 @@ public class SurvivalGames extends Game {
                 damageStage = DamageStage.REDUCED_1;
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED + "" + ChatColor.BOLD + "Kill & damage points are decreasing!");
                 bossBar.removeAll();
-                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "EXTRA HEALTH TIME", BarColor.RED, BarStyle.SOLID);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "EXTRA HEALTH / RESPAWN TOTEM AVAILABLE", BarColor.RED, BarStyle.SOLID);
                 bossBar.setVisible(true);
                 for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                     bossBar.addPlayer(p.getPlayer());
@@ -415,22 +418,30 @@ public class SurvivalGames extends Game {
                 damageStage = DamageStage.REDUCED_2;
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
-                    p.setMaxHealth(40);
-                    p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
+                    p.setMaxHealth(20);
                 }
                 Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Kill & damage points are decreasing!");
                 bossBar.removeAll();
-                bossBar.setVisible(false);
+                bossBar = Bukkit.createBossBar(ChatColor.RED + "" + ChatColor.BOLD + "KILL / DAMAGE POINTS REDUCED HEAVILY", BarColor.RED, BarStyle.SOLID);
+                bossBar.setVisible(true);
+                for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
+                    bossBar.addPlayer(p.getPlayer());
+                }
             } else if (timeRemaining == 60) {
                 damageStage = DamageStage.DEATHMATCH;
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + " Kill & damage points have been heavily reduced!");
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.playSound(player, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
+                }
                 if (map.hasElevationBorder) {
                     Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.DARK_RED.toString() + ChatColor.BOLD + "The border is rising! Get to higher ground!");
                     for (Participant p : MBC.getInstance().getPlayersAndSpectators()) {
                         p.getPlayer().sendTitle("", ChatColor.RED+"BORDER RISING!", 20, 60, 20);
                         p.getPlayer().playSound(p.getPlayer(), Sound.ENTITY_ENDER_DRAGON_GROWL, SoundCategory.BLOCKS, 1, 1);
                     }
-                    
                 }
+                bossBar.removeAll();
+                bossBar.setVisible(false);
             }
             UpdateEvent();
         } else if (getState().equals(GameState.OVERTIME)) {
@@ -481,6 +492,10 @@ public class SurvivalGames extends Game {
                 for (Participant p : MBC.getInstance().getPlayers()) {
                     p.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
                 }
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.setMaxHealth(20);
+                    player.setHealth(20);
+                }
                 map.resetMap();
                 loadPlayers();
                 setGameState(GameState.STARTING);
@@ -504,6 +519,7 @@ public class SurvivalGames extends Game {
 
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     player.setMaxHealth(20);
+                    player.setHealth(20);
                 }
                 map.resetMap();
             }
@@ -560,10 +576,11 @@ public class SurvivalGames extends Game {
         Random rand = new Random();
         // if cached available
         if (chestLocs != null && !chestLocs.isEmpty()) {
+            int count = 0;
             for (Location l : chestLocs) {
                 Block block = map.getWorld().getBlockAt(l);
-                if (!(block instanceof Chest)) continue;
-                Chest chest = (Chest) block;
+                if (!(block.getState() instanceof Chest)) {  count++; continue;}
+                Container chest = (Chest) block.getState();
                 chest.getInventory().clear();
                 int chestItems = rand.nextInt(2) + 5;
                 for (int b = 0; b < chestItems; b++) {
@@ -602,11 +619,18 @@ public class SurvivalGames extends Game {
     }
 
     @EventHandler
+    public void onPlace(BlockPlaceEvent event) {
+        if (!event.getBlock().getLocation().getWorld().equals(map.getWorld())) return;
+        event.setCancelled(true);
+    }
+
+    @EventHandler
     public void fallDamage(EntityDamageEvent e) {
         // cancel fall damage during grace period
         if (e.getEntity() instanceof Player) {
             if (getState().equals(GameState.ACTIVE) && timeRemaining >= 420 && timeRemaining <= 450) {
                 if (e.getCause().equals(DamageCause.FALL)) {
+                    e.setCancelled(true);
                     return;
                 }
             }
@@ -802,6 +826,7 @@ public class SurvivalGames extends Game {
 
             respawnTotem.used = true;
             a.remove();
+            respawnTotem.armorStand = null;
         }
     }
 
@@ -828,10 +853,8 @@ public class SurvivalGames extends Game {
                 return;
             }
             ItemStack i = damager.getInventory().getItemInMainHand();
-            if (i != null && i.getType().name().contains("AXE")) {
-                double newDamage = e.getDamage() *0.75;
-                e.setDamage(newDamage);
-            }
+            double newDamage = e.getDamage() * 0.9;
+            e.setDamage(newDamage);
             double previous = playerDamage.get(damager);
             Player damaged = (Player) e.getEntity();
             double damage = Math.min(e.getDamage(), damaged.getHealth()) * damageModifier();
@@ -858,10 +881,7 @@ public class SurvivalGames extends Game {
             case INITIAL -> {
                 return 2.0;
             }
-            case REDUCED_1 -> {
-                return 1.3;
-            }
-            case REDUCED_2 -> {
+            case REDUCED_1, REDUCED_2 -> {
                 return 1.0;
             }
             default -> {
@@ -1063,19 +1083,26 @@ public class SurvivalGames extends Game {
     }
 
     private void decrementBossBar() {
-        if (timeRemaining <= 180) return;
+        if (getState() != GameState.ACTIVE) return;
+        if (damageStage == DamageStage.DEATHMATCH) return;
 
         if (timeRemaining > 420) {
             bossBar.setProgress((timeRemaining - 420) / 30.0); // grace period time
             return;
         }
 
-        if (timeRemaining > 300) {
-            bossBar.setProgress((timeRemaining - 300) / 120.0); // kills worth 10 points time
+        if (damageStage == DamageStage.INITIAL) { // > 300
+            bossBar.setProgress((timeRemaining - 300) / 120.0);
             return;
         }
 
-        bossBar.setProgress((timeRemaining - 180) / 120.0);  // kills worth 8 points time
+        if (damageStage == DamageStage.REDUCED_1) { // > 180
+            bossBar.setProgress((timeRemaining - 180) / 120.0);
+        }
+
+        if (damageStage == DamageStage.REDUCED_2) {
+            bossBar.setProgress((timeRemaining - 60) / 120.0);
+        }
     }
 
     /**
@@ -1088,7 +1115,8 @@ public class SurvivalGames extends Game {
 
         // this solution might be temporary, not sure if other maps or other blocks are necessary to add.
         String brokenBlock = e.getBlock().getType().toString();
-        if (brokenBlock.contains("GLASS") || e.getBlock().getType().equals(Material.TALL_GRASS) || e.getBlock().getType().equals(Material.FIRE) || e.getBlock().getType().equals(Material.SHORT_GRASS)) {
+        if (brokenBlock.contains("GLASS") || e.getBlock().getType().equals(Material.TALL_GRASS) || e.getBlock().getType().equals(Material.FIRE) || e.getBlock().getType().equals(Material.SHORT_GRASS) ||
+            brokenBlock.endsWith("LEAVES")) {
             map.brokenBlocks.put(e.getBlock().getLocation(), e.getBlock().getType());
             return;
         }
@@ -1204,6 +1232,7 @@ public class SurvivalGames extends Game {
         if (!e.getPlayer().getLocation().getWorld().equals(map.getWorld())) return;
         Material i = e.getItemDrop().getItemStack().getType();
         if (i == Material.ELYTRA) e.setCancelled(true);
+        if (i == Material.END_CRYSTAL) e.setCancelled(true);
         else return;
    }
 
@@ -1429,6 +1458,7 @@ public class SurvivalGames extends Game {
                     h.placed = true;
                     h.used = true;
                     h.armorStand.remove();
+                    h.armorStand = null;
                     logger.log(h.team.getTeamName() + "'s Respawn Totem was destroyed by the border!");
                     for (Participant p : h.team.getPlayers()) {
                         p.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Your Respawn Totem was destroyed by the border!");
@@ -1443,6 +1473,7 @@ public class SurvivalGames extends Game {
                 h.placed = true;
                 h.used = true;
                 h.armorStand.remove();
+                h.armorStand = null;
                 logger.log(h.team.getTeamName() + "'s Respawn Totem was destroyed by the border!");
                 for (Participant p : h.team.getPlayers()) {
                     p.getPlayer().sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "Your Respawn Totem was destroyed by the border!");
