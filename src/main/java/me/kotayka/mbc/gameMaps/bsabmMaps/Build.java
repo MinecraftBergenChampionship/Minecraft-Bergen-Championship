@@ -114,9 +114,10 @@ public class Build {
             for (int x = 0; x < 7; x++) {
                 for (int z = 0; z < 7; z++) {
                     Block b = blocks[y][x][z];
-                    if (b.getType().equals(Material.AIR)) continue;
+                    Block playerBlock = midBlock.getWorld().getBlockAt(midBlock.getBlockX()+3-x, midBlock.getBlockY()+y, midBlock.getBlockZ()+3-z);
+                    if (b.getType().equals(Material.AIR) && playerBlock.getType().equals(Material.AIR)) continue;
                     total++;
-                    if (midBlock.getWorld().getBlockAt(midBlock.getBlockX()+3-x, midBlock.getBlockY()+y, midBlock.getBlockZ()+3-z).getType().equals(b.getType())) {
+                    if (matches(b, playerBlock)) {
                         count++;
                     }
                 }
@@ -131,8 +132,20 @@ public class Build {
         }
 
         // Check if stairs, slabs, and  are in the right orientation
-        if (b.getBlockData() instanceof Directional && toMatch.getBlockData() instanceof Directional) {
-            if (((Directional) b.getBlockData()).getFacing() != ((Directional) toMatch.getBlockData()).getFacing()) {
+        if (b.getBlockData() instanceof Stairs && toMatch.getBlockData() instanceof Stairs) {
+            boolean theirs = (((Stairs) toMatch.getBlockData()).getShape()) == Stairs.Shape.STRAIGHT;
+            boolean ours = (((Stairs) b.getBlockData()).getShape()) == Stairs.Shape.STRAIGHT;
+            if (theirs != ours) {
+                return false;
+            }
+            if (!theirs) {
+                return true;
+            }
+            if (((Directional) toMatch.getBlockData()).getFacing() != (((Directional) b.getBlockData()).getFacing())) {
+                return false;
+            }
+        } else if (b.getBlockData() instanceof Directional && toMatch.getBlockData() instanceof Directional) {
+            if (((Directional) toMatch.getBlockData()).getFacing() != ((Directional) b.getBlockData()).getFacing()) {
                 return false;
             }
         }
@@ -214,9 +227,15 @@ public class Build {
                         );
                         i++;
                         WORLD.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 5);
+                        continue;
                     }
-                    if (b.getBlockData() instanceof Directional && check.getBlockData() instanceof Directional) {
-                        if (((Directional) b.getBlockData()).getFacing() != ((Directional) check.getBlockData()).getFacing()) {
+
+
+
+                    if (b.getBlockData() instanceof Stairs && check.getBlockData() instanceof Stairs) {
+                        boolean theirs = ((Stairs) b.getBlockData()).getShape() == Stairs.Shape.STRAIGHT;
+                        boolean ours = ((Stairs) check.getBlockData()).getShape() == Stairs.Shape.STRAIGHT;
+                        if (theirs != ours) {
                             sender.sendMessage(
                                     String.format("%s[checkbuild] %sBlock %s at (%d, %d, %d) has incorrect orientation!",
                                             ChatColor.GREEN, ChatColor.RESET, b.getType(), checkX, checkY, checkZ)
@@ -224,6 +243,7 @@ public class Build {
                             WORLD.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 5);
                             i++;
                         }
+                        continue;
                     }
 
                     if (b.getBlockData() instanceof Slab && check.getBlockData() instanceof Slab) {
@@ -235,6 +255,7 @@ public class Build {
                             i++;
                             WORLD.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 5);
                         }
+                        continue;
                     }
                     if (b.getBlockData() instanceof Chain && check.getBlockData() instanceof Chain) {
                         if (((Chain) b.getBlockData()).getAxis() != ((Chain) check.getBlockData()).getAxis()) {
@@ -245,6 +266,7 @@ public class Build {
                             i++;
                             WORLD.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 5);
                         }
+                        continue;
                     }
 
                     if (i >= 5) {
