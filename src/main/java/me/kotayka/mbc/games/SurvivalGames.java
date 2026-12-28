@@ -450,7 +450,7 @@ public class SurvivalGames extends Game {
                 }
             } else if (timeRemaining == 60) {
                 damageStage = DamageStage.DEATHMATCH;
-                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + " Kill & damage points have been heavily reduced!");
+                Bukkit.broadcastMessage(MBC.MBC_STRING_PREFIX + ChatColor.RED.toString() + ChatColor.BOLD + "Kill & damage points have been heavily reduced!");
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     player.playSound(player, Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 2);
                 }
