@@ -26,6 +26,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
@@ -817,7 +818,8 @@ public class SurvivalGames extends Game {
         if (e.getClickedBlock() != null && e.getClickedBlock().getType().toString().endsWith("SIGN")) {
             return;
         }
-        if (e.getClickedBlock() != null && (e.getClickedBlock().getType().equals(Material.GRASS_BLOCK) || e.getClickedBlock().getType().equals(Material.DIRT))) {
+        if (e.getClickedBlock() != null && (e.getClickedBlock().getType().equals(Material.GRASS_BLOCK) || e.getClickedBlock().getType().equals(Material.DIRT)) &&
+            p.getInventory().getItemInMainHand() != null && p.getInventory().getItemInMainHand().getType().toString().endsWith("SHOVEL")) {
             e.setCancelled(true);
             return;
         }
@@ -1268,8 +1270,23 @@ public class SurvivalGames extends Game {
     public void onInventoryClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
         // prevent moving Respawn totems
-        if (e.getView().getType() != InventoryType.CRAFTING && e.getCurrentItem() != null && e.getCurrentItem().getType() == RESPAWN_TOTEM) {
+        if (e.getCurrentItem() != null && e.getCurrentItem().getType() == RESPAWN_TOTEM) {
             e.setCancelled(true);
+            return;
+        }
+
+        if (e.getCursor().getType() == RESPAWN_TOTEM) {
+            e.setCancelled(true);
+            return;
+        }
+
+        if (e.getClick() == ClickType.SWAP_OFFHAND) {
+            int slot = e.getSlot();
+            ItemStack item = p.getInventory().getItem(slot);
+            if (item != null && item.getType() == RESPAWN_TOTEM) {
+                e.setCancelled(true);
+                return;
+            }
             return;
         }
 
