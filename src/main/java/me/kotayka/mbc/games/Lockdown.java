@@ -63,10 +63,11 @@ import me.kotayka.mbc.MBCTeam;
 import me.kotayka.mbc.Participant;
 import me.kotayka.mbc.gameMaps.lockdownMaps.Abandoned;
 import me.kotayka.mbc.gameMaps.lockdownMaps.LockdownMap;
+import me.kotayka.mbc.gameMaps.lockdownMaps.SantasWorkshop;
 import me.kotayka.mbc.gamePlayers.LockdownPlayer;
 
 public class Lockdown extends Game {
-    public LockdownMap map = new Abandoned(this);
+    public LockdownMap map = new SantasWorkshop(this);
     public Map<UUID, LockdownPlayer> lockdownPlayerMap = new HashMap<>();
 
     public List<LockdownPlayer> escapedList = new ArrayList<>();

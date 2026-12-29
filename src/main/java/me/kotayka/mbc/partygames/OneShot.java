@@ -33,7 +33,7 @@ import org.bukkit.boss.BossBar;
 import org.bukkit.enchantments.Enchantment;
 
 public class OneShot extends PartyGame {
-    private OneShotMap map = new Ascent(this);
+    private OneShotMap map = new Haven(this);
     private Map<MBCTeam, Integer> teamKills = new HashMap<>();
     public Map<UUID, OneShotPlayer> oneShotPlayerMap = new HashMap<>();
     public Location[] spawnpoints = map.spawnpoints;

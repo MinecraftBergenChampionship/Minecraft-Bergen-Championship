@@ -8,9 +8,11 @@ import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.BrewingStand;
 import org.bukkit.block.Chest;
 import org.bukkit.block.Container;
+import org.bukkit.block.Skull;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -78,6 +80,21 @@ public class Abandoned extends LockdownMap {
                     if (!(originalBlock.getType().name().equals(possiblyChangedBlock.getType().name()))) {
                         possiblyChangedBlock.setType(originalBlock.getType());
                         possiblyChangedBlock.setBlockData(originalBlock.getBlockData());
+                    }
+
+                    BlockState sourceState = originalBlock.getState();
+                    BlockState targetState = possiblyChangedBlock.getState();
+                    targetState.setType(sourceState.getType());
+                    targetState.setBlockData(sourceState.getBlockData());
+
+                    if(sourceState instanceof Skull && targetState instanceof Skull) {
+                    Skull sourceSkull = (Skull) sourceState;
+                    Skull targetSkull = (Skull) targetState;
+            
+                    if (sourceSkull.getOwnerProfile() != null) targetSkull.setOwnerProfile(sourceSkull.getOwnerProfile());
+                    
+                    targetSkull.setBlockData(sourceSkull.getBlockData());
+                    targetSkull.update();
                     }
                     
                     z++;
