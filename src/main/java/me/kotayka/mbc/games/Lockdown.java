@@ -67,7 +67,7 @@ import me.kotayka.mbc.gameMaps.lockdownMaps.SantasWorkshop;
 import me.kotayka.mbc.gamePlayers.LockdownPlayer;
 
 public class Lockdown extends Game {
-    public LockdownMap map = new SantasWorkshop(this);
+    public LockdownMap map = new Abandoned(this);
     public Map<UUID, LockdownPlayer> lockdownPlayerMap = new HashMap<>();
 
     public List<LockdownPlayer> escapedList = new ArrayList<>();

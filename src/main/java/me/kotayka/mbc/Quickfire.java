@@ -153,7 +153,7 @@ public class Quickfire extends FinaleGame {
         UUID tony = UUID.fromString("7bb2f9e8-e030-44cb-9141-5c419dd09b21");
         UUID carrie = UUID.fromString("478eb5a6-adc9-40f0-80a1-e82fd3fb4561");
         UUID cres = UUID.fromString("84c20807-2a17-4f9f-9c9b-15cd71b5633d");
-        UUID mango = UUID.fromString("6fa5b228-c821-451c-b936-52dec38923a1");
+        UUID watermelon = UUID.fromString("ec969edc-0f45-480f-8aa1-3fffb10105eb");
         UUID liz = UUID.fromString("5c58b780-daf9-4558-926f-b89ff18a4858");
         UUID esther = UUID.fromString("bb684862-ad93-4373-b89c-4151116acd06");
         UUID janzelle = UUID.fromString("f1794b6e-2c6c-4d43-84b2-16c1eb15c7ab");
@@ -190,7 +190,7 @@ public class Quickfire extends FinaleGame {
         playerWalkoutSongs.put(tony, "walkout.atrackpadplayer");
         playerWalkoutSongs.put(carrie, "walkout.sandwichmasterxx");
         playerWalkoutSongs.put(cres, "walkout.cres_uwu");
-        playerWalkoutSongs.put(mango, "walkout.mango3139");
+        playerWalkoutSongs.put(watermelon, "walkout.mango3139");
         playerWalkoutSongs.put(liz, "walkout.mastersvetlana");
         playerWalkoutSongs.put(esther, "walkout.zero");
         playerWalkoutSongs.put(janzelle, "walkout.janeru");
@@ -227,7 +227,7 @@ public class Quickfire extends FinaleGame {
         playerWalkoutBlurbs.put(tony, "When his pants turn brown... run...");
         playerWalkoutBlurbs.put(carrie, "A woman of many middle names...");
         playerWalkoutBlurbs.put(cres, "He's lowkenuinely iconic NOT by mistake...");
-        playerWalkoutBlurbs.put(mango, "AHHHHHHHHHHH!");
+        playerWalkoutBlurbs.put(watermelon, "AHHHHHHHHHHH!");
         playerWalkoutBlurbs.put(liz, "To everyone's shock, awe, and disbelief...");
         playerWalkoutBlurbs.put(esther, "Don't ask her about her time working at Paris Baguette...");
         playerWalkoutBlurbs.put(janzelle, "A new bombshell has entered the villa...");
@@ -264,7 +264,7 @@ public class Quickfire extends FinaleGame {
         playerWalkoutSongNames.put(tony, "We are Charlie Kirk, SPALEXMA");
         playerWalkoutSongNames.put(carrie, "Like a G6, Far East Movement");
         playerWalkoutSongNames.put(cres, "It's Me, ILLIT");
-        playerWalkoutSongNames.put(mango, "The Devourer of Gods, Terraria Calamity Mod");
+        playerWalkoutSongNames.put(watermelon, "The Devourer of Gods, Terraria Calamity Mod");
         playerWalkoutSongNames.put(liz, "Fight Song, Sister Sin");
         playerWalkoutSongNames.put(esther, "SHYNE, Travis Scott");
         playerWalkoutSongNames.put(janzelle, "Hunger Games, Bajan Canadian");

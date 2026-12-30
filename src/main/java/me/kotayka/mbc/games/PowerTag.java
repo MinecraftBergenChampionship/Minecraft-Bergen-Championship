@@ -78,6 +78,11 @@ public class PowerTag extends Game {
     public Map<PowerTagPlayer, ArrayList<PowerTagPlayer>> tensed = new HashMap<>();
     public Map<PowerTagPlayer, Location> turrets = new HashMap<>();
 
+    private final int TENSION_RADIUS = 6;
+    private final int TREMOR_RADIUS = 15;
+    private final int TURRET_RADIUS = 4;
+    private final int TOXIC_RADIUS = 3;
+
     // scoring
     private final int FIND_POINTS_18 = 7;
     private final int FIND_POINTS_24 = 10;
@@ -594,13 +599,13 @@ public class PowerTag extends Game {
         ItemMeta turretMeta = turret.getItemMeta();
         turretMeta.setDisplayName(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "TURRET");
         ArrayList<String> turretLore = new ArrayList();
-        turretLore.add(ChatColor.GREEN + "Each hunter can place one turret, which reveals all players who come within a 3 block radius!");
+        turretLore.add(ChatColor.GREEN + "Each hunter can place one turret, which reveals all players who come within a small radius!");
         turretMeta.setLore(turretLore);
         turretMeta.setUnbreakable(true);
         turret.setItemMeta(turretMeta);
 
         //ItemStack[] items = {tremor, trident, troll, toxic, tension, turret};
-        ItemStack[] items = {tension, tremor, turret};
+        ItemStack[] items = {toxic, tremor, turret};
 
         return items;
     }
@@ -610,7 +615,7 @@ public class PowerTag extends Game {
     */
     public void hunterPowerup() {
 
-        hunterPowerup = hunterPowerupList[4];
+        hunterPowerup = hunterPowerupList[0];
 
         hunterSelector = hunters.get((int)(Math.random()*hunters.size()));
 
@@ -621,7 +626,7 @@ public class PowerTag extends Game {
 
         for (PowerTagPlayer p : hunters) {
             p.getPlayer().sendMessage(hunterSelector.getParticipant().getFormattedName() + ChatColor.GREEN + " has been selected to choose a powerup for your team!" + 
-                            hunterPowerupColorList[4] + " \n" + ChatColor.BOLD + hunterPowerupList[4] + ChatColor.RESET + "" + ChatColor.GREEN + " has been automatically selected.");
+                            hunterPowerupColorList[0] + " \n" + ChatColor.BOLD + hunterPowerupList[0] + ChatColor.RESET + "" + ChatColor.GREEN + " has been automatically selected.");
             p.getPlayer().sendMessage(ChatColor.GREEN + "To select a powerup, right click on the item!");
         }        
     }
@@ -713,16 +718,38 @@ public class PowerTag extends Game {
             if (hiders.size() > 0) {
                 PowerTagPlayer infectedHider = hiders.get((int)(Math.random()*hiders.size()));
                 infected.add(infectedHider);
+                Player play = infectedHider.getPlayer();
+                play.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "You have been infected!" + ChatColor.RESET + "" + ChatColor.RED + " Go within " + TOXIC_RADIUS + " blocks of a hunter to cure yourself.");
+                play.playSound(play, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 1, 1);
                 if (hiders.size() > 1) {
                     ArrayList<PowerTagPlayer> candidates = new ArrayList<>();
                     for (PowerTagPlayer p : hiders) {
                         if (!p.equals(infectedHider)) {
                             candidates.add(p);
+                            
                         }  
                     }
 
                     PowerTagPlayer infectedHider2 = candidates.get((int)(Math.random()*candidates.size()));
                     infected.add(infectedHider2);
+                    Player play2 = infectedHider2.getPlayer();
+                    play2.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "You have been infected!" + ChatColor.RESET + "" + ChatColor.RED + " Go within " + TOXIC_RADIUS + " blocks of a hunter to cure yourself.");
+                    play2.playSound(play2, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 1, 1);
+                    if (hiders.size() > 2) {
+                        ArrayList<PowerTagPlayer> candidatesTwo = new ArrayList<>();
+                        for (PowerTagPlayer p : candidates) {
+                            if (!p.equals(infectedHider2)) {
+                                candidatesTwo.add(p);
+                            }  
+                        }
+
+                        PowerTagPlayer infectedHider3 = candidatesTwo.get((int)(Math.random()*candidatesTwo.size()));
+                        infected.add(infectedHider3);
+                        Player play3 = infectedHider2.getPlayer();
+                        play3.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "You have been infected!" + ChatColor.RESET + "" + ChatColor.RED + " Go within " + TOXIC_RADIUS + " blocks of a hunter to cure yourself.");
+                        play3.playSound(play3, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 1, 1);
+                        
+                    }
                 }
             }
         }
@@ -812,7 +839,7 @@ public class PowerTag extends Game {
         for (PowerTagPlayer hider : aliveHiders) {
             double currentDistance = hider.getPlayer().getLocation().distance(p.getPlayer().getLocation());
 
-            if (currentDistance < 12.5) {
+            if (currentDistance < TREMOR_RADIUS) {
                 hider.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 3, false, false));
                 hider.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 80, 3, false, false));
                 hider.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 80, 255, false, false));
@@ -860,9 +887,9 @@ public class PowerTag extends Game {
                 tensedPlayers.add(hider);
                 hider.addTensed(p, hider.getPlayer().getLocation());
                 hider.getPlayer().sendMessage(ChatColor.RED + "You were tensed by " + ChatColor.RESET + p.getParticipant().getFormattedName() + ChatColor.RED + "! " + 
-                                            "You have 10 seconds to move at least 8 blocks or you will be revealed!");
+                                            "You have 10 seconds to move at least " + TENSION_RADIUS + " blocks or you will be revealed!");
                 hider.getPlayer().playSound(hider.getPlayer(), Sound.ENTITY_WARDEN_DEATH, 1, 1);
-                hider.getPlayer().sendTitle(ChatColor.DARK_PURPLE + "" +ChatColor.BOLD + "TENSED!", ChatColor.DARK_PURPLE + "MOVE EIGHT BLOCKS!", 0, 60, 20);
+                hider.getPlayer().sendTitle(ChatColor.DARK_PURPLE + "" +ChatColor.BOLD + "TENSED!", ChatColor.DARK_PURPLE + "MOVE " + TENSION_RADIUS + " BLOCKS!", 0, 60, 20);
             }
             
         }
@@ -943,7 +970,7 @@ public class PowerTag extends Game {
             for(PowerTagPlayer hider : tensed.get(p)) {
                 Location l = hider.tensedList.get(p);
                 if (l == null) continue;
-                else if (aliveHiders.contains(hider) && l.distance(hider.getPlayer().getLocation()) < 8) {
+                else if (aliveHiders.contains(hider) && l.distance(hider.getPlayer().getLocation()) < TENSION_RADIUS) {
                     TAG_WORLD.playSound(p.getPlayer().getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 1, 1);
                     hider.getPlayer().playSound(hider.getPlayer(), Sound.ENTITY_WARDEN_SONIC_BOOM, 1, 1);
                     hider.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 400, 3, false, false));
@@ -1603,7 +1630,10 @@ public class PowerTag extends Game {
     }
 
     /**
-     * Tests to see if a player moves, is infected, and is within 2 blocks of any other player. If so, infects them too.
+     * Tests to see if a player moves, is infected, and is within TOXIC_RADIUS blocks of any other player. If so, infects them too.
+     * Tests to see if a player moves, is infected, and is within TOXIC_RADIUS blocks of any hunter. If so, cures them.
+     * Tests to see if a player leaves the radius of any tension they are caught in.
+     * Tests to see if a player enters the radius of any turret they are caught in.
      */
     @EventHandler
     public void PlayerMoveEvent(PlayerMoveEvent e) {
@@ -1613,9 +1643,29 @@ public class PowerTag extends Game {
         PowerTagPlayer p = powerTagPlayerMap.get(e.getPlayer().getUniqueId());
         if (timeRemaining > 30 && timeRemaining <= 90 && hunterPowerup.equals(hunterPowerupList[3]) && p.getPlayer().getGameMode().equals(GameMode.SURVIVAL)) {
             if (infected.contains(p)) {
+                for (PowerTagPlayer hunter : hunters) {
+                    if (hunter.getPlayer().getLocation().distance(p.getPlayer().getLocation()) <= TOXIC_RADIUS) {
+                        boolean cured = true;
+                        for (PowerTagPlayer runner : aliveHiders) {
+                            if (runner.getPlayer().getLocation().distance(p.getPlayer().getLocation()) <= (TOXIC_RADIUS+2) && runner.getPlayer().getGameMode().equals(GameMode.SURVIVAL) && infected.contains(runner) && !runner.equals(p)) {
+                                cured = false;
+                            }
+                        }
+                        if (cured) {
+                            infected.remove(p);
+                            Player play = p.getPlayer();
+                            play.sendMessage(ChatColor.AQUA + "" + ChatColor.BOLD + "You've gone close enough to a hunter to be cured!");
+                            play.playSound(play, Sound.ENTITY_ZOMBIE_VILLAGER_CONVERTED, 1, 1);
+                        }
+                    }
+                }
                 for (PowerTagPlayer runner : aliveHiders) {
-                    if (runner.getPlayer().getLocation().distance(p.getPlayer().getLocation()) <= 3 && runner.getPlayer().getGameMode().equals(GameMode.SURVIVAL) && !infected.contains(runner)) {
+                    if (runner.getPlayer().getLocation().distance(p.getPlayer().getLocation()) <= TOXIC_RADIUS && runner.getPlayer().getGameMode().equals(GameMode.SURVIVAL) && !infected.contains(runner)) {
                         infected.add(runner);
+                        Player play = runner.getPlayer();
+                        play.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "You have been infected!" + ChatColor.RESET + "" + ChatColor.RED + " Go within " + (TOXIC_RADIUS+2) + " blocks of a hunter to cure yourself.");
+                        play.sendTitle(ChatColor.RED + "" +ChatColor.BOLD + "INFECTED!", ChatColor.RED + "GO WITHIN " + (TOXIC_RADIUS+2) + " BLOCKS OF A HUNTER...", 0, 60, 20);
+                        play.playSound(play, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 1, 1);
                     }
                 }
             }
@@ -1624,7 +1674,7 @@ public class PowerTag extends Game {
             PowerTagPlayer hunterLeft = null;
             for (PowerTagPlayer hunter : p.tensedList.keySet()) {
                 Location l = p.tensedList.get(hunter);
-                if (l.distance(p.getPlayer().getLocation()) > 8) {
+                if (l.distance(p.getPlayer().getLocation()) > TENSION_RADIUS) {
                     hunterLeft = hunter;
                 }
             }
@@ -1645,7 +1695,7 @@ public class PowerTag extends Game {
             for (PowerTagPlayer hunter : turrets.keySet()) {
                 Location l = turrets.get(hunter);
                 PotionEffect has_inv = p.getPlayer().getPotionEffect(PotionEffectType.INVISIBILITY);
-                if (l.distance(p.getPlayer().getLocation()) < 3 && has_inv == null) {
+                if (l.distance(p.getPlayer().getLocation()) < TURRET_RADIUS && has_inv == null) {
                     PotionEffect s = p.getPlayer().getPotionEffect(PotionEffectType.SLOWNESS);
 
                     if (s == null) {
