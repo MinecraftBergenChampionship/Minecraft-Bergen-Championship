@@ -720,21 +720,20 @@ public class SurvivalGames extends Game {
     }
 
     private void damagePoints() {
-        int sqrtSum = 0;
-        for (Player player : playerDamage.keySet()) {
-            sqrtSum += Math.sqrt(playerDamage.get(player));
-        }
-
         for (Player player : playerDamage.keySet()) {
             Participant p = Participant.getParticipant(player);
-            double percentage = 100 *(playerDamage.get(player) / totalDamage);
+            double percentage = 0;
             int points = 0;
-            if (percentage != 0) {
-                points = (int) (5*Math.log(Math.pow(150*Math.sqrt(percentage)/sqrtSum, 5.5)/7));
-                if (points < 0) {
-                    points = 0;
+            if (totalDamage > 0) {
+                percentage = (100.0 *playerDamage.get(player)) / (1.0* totalDamage);
+                if (percentage != 0) {
+                    points = Math.max((int) Math.ceil(5 + 10*Math.log10(percentage)), 0);
                 }
             }
+            else {
+                points = 10;
+            }
+            
             p.addCurrentScore(points);
             logger.log(String.format("%s dealt %.2f%% of the total weighted damage and earned %d points!", p.getPlayerName(),percentage,points));
             p.getPlayer().sendMessage(String.format("%sYou dealt %.2f%% of the total weighted damage!%s", ChatColor.GREEN, percentage, MBC.scoreFormatter(points)));
