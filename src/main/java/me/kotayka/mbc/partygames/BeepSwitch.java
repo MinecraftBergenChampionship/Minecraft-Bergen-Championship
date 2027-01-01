@@ -504,35 +504,9 @@ public class BeepSwitch extends PartyGame {
         p.getPlayer().removePotionEffect(PotionEffectType.SPEED);
 
         String coursename = beepTestMaps.get(path).get(teamProgress[path]).getName().trim();
-        switch (path) {
-            case 1:
-                if (teamProgress[path] <= 0) {
-                    coursename = beepTestMaps.get(path-1).get(teamProgress[path]).getName().trim();
-                }
-                else {
-                    coursename = beepTestMaps.get(path).get(teamProgress[path]-1).getName().trim();
-                }
-                break;
-            case 2:
-                if (teamProgress[path] <= 1) {
-                    coursename = beepTestMaps.get(path-1).get(teamProgress[path]).getName().trim();
-                }
-                else {
-                    coursename = beepTestMaps.get(path).get(teamProgress[path]-1).getName().trim();
-                }
-                break;
-            case 3:
-                if (teamProgress[path] <= 2) {
-                    coursename = beepTestMaps.get(path-1).get(teamProgress[path]).getName().trim();
-                }
-                else {
-                    coursename = beepTestMaps.get(path).get(teamProgress[path]-1).getName().trim();
-                }
-                break;
-        }
 
         String courseComplete = p.getFormattedName() + " has completed " + (path+1) + "-" + (teamProgress[path]+1) + ": " + 
-                            ChatColor.BOLD + "" + ChatColor.GOLD + beepTestMaps.get(path).get(teamProgress[path]).getName().trim() + "!";
+                            ChatColor.BOLD + "" + ChatColor.GOLD + coursename + "!";
         Bukkit.broadcastMessage(courseComplete);
         logger.log(courseComplete);
 
@@ -721,7 +695,8 @@ public class BeepSwitch extends PartyGame {
         placeMediumExtremeCourse(mediumLevels.get(1), -5033, 97, -4888);
         placeMediumExtremeCourse(mediumLevels.get(2), -5033, 97, -4856);
         List<BeepTestLevel> medium = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
+        medium.add(easyLevels.get(4));
+        for (int i = 0; i < 3; i++) {
             medium.add(mediumLevels.get(i));
         }
         beepTestMaps.add(medium);
@@ -733,7 +708,10 @@ public class BeepSwitch extends PartyGame {
         placeEasyHardCourse(hardLevels.get(0), -4991, 97, -5086);
         placeEasyHardCourse(hardLevels.get(1), -4991, 97, -5118);
         List<BeepTestLevel> hard = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
+        for (int i = 3; i < 5; i++) {
+            hard.add(mediumLevels.get(i));
+        }
+        for (int i = 0; i < 2; i++) {
             hard.add(hardLevels.get(i));
         }
         beepTestMaps.add(hard);
@@ -745,9 +723,11 @@ public class BeepSwitch extends PartyGame {
         placeMediumExtremeCourse(hardLevels.get(4), -4991, 97, -4888);
         placeMediumExtremeCourse(extremeLevels.get(0), -4991, 97, -4856);
         List<BeepTestLevel> extreme = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            extreme.add(extremeLevels.get(i));
+        for (int i = 2; i < 5; i++) {
+            extreme.add(hardLevels.get(i));
         }
+        extreme.add(extremeLevels.get(0));
+
         beepTestMaps.add(extreme);
 
     }
